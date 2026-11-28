@@ -1,0 +1,6 @@
+{
+  "name": "FocusAI",
+  "description": "Productivity workspace with Firestore-backed reminders, task management, calendar scheduling, analytics, and browser notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

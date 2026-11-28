@@ -1,0 +1,437 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Helpers
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(val) {
+      return val in ['Study', 'College', 'Project', 'Personal', 'Work', 'General'];
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.size() == 5 && val.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidOptionalTimeString(val) {
+      return val is string && val.size() <= 5 && val.matches('^(|([01]\\d|2[0-3]):[0-5]\\d)$');
+    }
+
+    function isValidTimezone(val) {
+      return val is string && val.size() >= 1 && val.size() <= 64 && val.matches('^[A-Za-z0-9_/+\\-]+$');
+    }
+
+    function isValidOptionalIsoString(val) {
+      return val is string && val.size() <= 40;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+
+    function isValidNotificationSettings(ns) {
+      return ns is map
+        && ns.keys().hasAll([
+          'enabled',
+          'permissionStatus',
+          'defaultTime',
+          'soundEnabled',
+          'soundTone',
+          'upcomingAlertsEnabled',
+          'upcomingLeadMinutes',
+          'notifyOnDue',
+          'notifyOnOverdue',
+          'snoozeDefaultMinutes',
+          'backgroundPushEnabled',
+          'fcmToken'
+        ])
+        && ns.keys().hasOnly([
+          'enabled',
+          'permissionStatus',
+          'defaultTime',
+          'soundEnabled',
+          'soundTone',
+          'upcomingAlertsEnabled',
+          'upcomingLeadMinutes',
+          'notifyOnDue',
+          'notifyOnOverdue',
+          'snoozeDefaultMinutes',
+          'backgroundPushEnabled',
+          'fcmToken'
+        ])
+        && ns.enabled is bool
+        && ns.permissionStatus in ['default', 'granted', 'denied', 'unsupported']
+        && isValidTimeString(ns.defaultTime)
+        && ns.soundEnabled is bool
+        && ns.soundTone in ['chime', 'bell', 'soft', 'none']
+        && ns.upcomingAlertsEnabled is bool
+        && ns.upcomingLeadMinutes is int
+        && ns.upcomingLeadMinutes >= 1 && ns.upcomingLeadMinutes <= 120
+        && ns.notifyOnDue is bool
+        && ns.notifyOnOverdue is bool
+        && ns.snoozeDefaultMinutes is int
+        && ns.snoozeDefaultMinutes >= 1 && ns.snoozeDefaultMinutes <= 1440
+        && ns.backgroundPushEnabled is bool
+        && ns.fcmToken is string && ns.fcmToken.size() <= 512;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'email',
+          'timezone',
+          'theme',
+          'notificationSettings',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'timezone',
+          'theme',
+          'notificationSettings',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidTimezone(data.timezone)
+        && data.theme in ['light', 'dark']
+        && isValidNotificationSettings(data.notificationSettings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, taskId) {
+      return data.keys().hasAll([
+          'taskId',
+          'userId',
+          'title',
+          'description',
+          'dueDate',
+          'dueTime',
+          'category',
+          'priority',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'taskId',
+          'userId',
+          'title',
+          'description',
+          'dueDate',
+          'dueTime',
+          'category',
+          'priority',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.taskId == taskId
+        && isValidId(data.taskId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 1000
+        && isValidDateString(data.dueDate)
+        && isValidOptionalTimeString(data.dueTime)
+        && isValidCategory(data.category)
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['todo', 'in_progress', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, reminderId) {
+      return data.keys().hasAll([
+          'reminderId',
+          'userId',
+          'title',
+          'description',
+          'date',
+          'time',
+          'timezone',
+          'taskId',
+          'category',
+          'repeatType',
+          'notificationType',
+          'status',
+          'notificationEnabled',
+          'snoozedUntil',
+          'lastNotifiedAt',
+          'lastLeadNotifiedAt',
+          'completedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reminderId',
+          'userId',
+          'title',
+          'description',
+          'date',
+          'time',
+          'timezone',
+          'taskId',
+          'category',
+          'repeatType',
+          'notificationType',
+          'status',
+          'notificationEnabled',
+          'snoozedUntil',
+          'lastNotifiedAt',
+          'lastLeadNotifiedAt',
+          'completedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.reminderId == reminderId
+        && isValidId(data.reminderId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 1000
+        && isValidDateString(data.date)
+        && isValidTimeString(data.time)
+        && isValidTimezone(data.timezone)
+        && data.taskId is string && data.taskId.size() <= 128 && data.taskId.matches('^(|[a-zA-Z0-9_\\-]+)$')
+        && isValidCategory(data.category)
+        && data.repeatType in ['Never', 'Daily', 'Weekly', 'Monthly']
+        && data.notificationType in ['Browser', 'In-App', 'Both']
+        && data.status in ['scheduled', 'snoozed', 'completed', 'missed']
+        && data.notificationEnabled is bool
+        && isValidOptionalIsoString(data.snoozedUntil)
+        && isValidOptionalIsoString(data.lastNotifiedAt)
+        && isValidOptionalIsoString(data.lastLeadNotifiedAt)
+        && isValidOptionalIsoString(data.completedAt)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsLinkedTask(taskId) {
+      return taskId == ''
+        || (exists(/databases/$(database)/documents/tasks/$(taskId))
+            && get(/databases/$(database)/documents/tasks/$(taskId)).data.userId == request.auth.uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId} (PII-isolated, strictly owner-only)
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile & notification preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'timezone',
+            'theme',
+            'notificationSettings',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /tasks/{taskId}
+    // -------------------------------------------------------------------------
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidTask(incoming(), taskId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidTask(incoming(), taskId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().taskId == existing().taskId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'completed'
+        && (
+          // Action: Edit task details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'dueDate',
+            'dueTime',
+            'category',
+            'priority',
+            'status',
+            'updatedAt'
+          ])
+          // Action: Change task status only
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(taskId)
+        && existing().userId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /reminders/{reminderId}
+    // -------------------------------------------------------------------------
+
+    match /reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), reminderId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsLinkedTask(incoming().taskId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidReminder(incoming(), reminderId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().reminderId == existing().reminderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'completed'
+        && (
+          // Action 1: Full reminder edit (non-terminal states only)
+          (
+            incoming().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'description',
+              'date',
+              'time',
+              'timezone',
+              'taskId',
+              'category',
+              'repeatType',
+              'notificationType',
+              'status',
+              'notificationEnabled',
+              'snoozedUntil',
+              'lastNotifiedAt',
+              'lastLeadNotifiedAt',
+              'updatedAt'
+            ])
+            && (incoming().taskId == existing().taskId || ownsLinkedTask(incoming().taskId))
+          )
+          // Action 2: Snooze reminder
+          || (
+            incoming().status == 'snoozed'
+            && incoming().snoozedUntil.size() > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'snoozedUntil',
+              'date',
+              'time',
+              'lastNotifiedAt',
+              'lastLeadNotifiedAt',
+              'updatedAt'
+            ])
+          )
+          // Action 3: Complete reminder (terminal transition with timestamp)
+          || (
+            incoming().status == 'completed'
+            && incoming().completedAt.size() > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'completedAt',
+              'snoozedUntil',
+              'updatedAt'
+            ])
+          )
+          // Action 4: Mark missed / record deduplicated notification delivery
+          || (
+            incoming().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'lastNotifiedAt',
+              'lastLeadNotifiedAt',
+              'updatedAt'
+            ])
+          )
+          // Action 5: Unlink deleted task
+          || (
+            incoming().taskId == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'taskId',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reminderId)
+        && existing().userId == request.auth.uid;
+    }
+  }
+}

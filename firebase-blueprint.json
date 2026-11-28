@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile, timezone, theme, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "User email address (PII, strictly owner-only)."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_/+\\-]+$",
+          "description": "IANA timezone identifier (e.g., America/Los_Angeles)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "User interface color scheme."
+        },
+        "notificationSettings": {
+          "type": "object",
+          "description": "Nested map of user notification preferences.",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "permissionStatus": {
+              "type": "string",
+              "enum": ["default", "granted", "denied", "unsupported"]
+            },
+            "defaultTime": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 5,
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "soundEnabled": { "type": "boolean" },
+            "soundTone": {
+              "type": "string",
+              "enum": ["chime", "bell", "soft", "none"]
+            },
+            "upcomingAlertsEnabled": { "type": "boolean" },
+            "upcomingLeadMinutes": { "type": "number" },
+            "notifyOnDue": { "type": "boolean" },
+            "notifyOnOverdue": { "type": "boolean" },
+            "snoozeDefaultMinutes": { "type": "number" },
+            "backgroundPushEnabled": { "type": "boolean" },
+            "fcmToken": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "timezone",
+        "theme",
+        "notificationSettings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "User productivity task that can be scheduled on the calendar and linked to reminders.",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dueTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(|([01]\\d|2[0-3]):[0-5]\\d)$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Study", "College", "Project", "Personal", "Work", "General"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["todo", "in_progress", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "taskId",
+        "userId",
+        "title",
+        "description",
+        "dueDate",
+        "dueTime",
+        "category",
+        "priority",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Scheduled reminder belonging to a user with timezone, category, repeat cadence, optional task link, and deduplicated notification tracking.",
+      "type": "object",
+      "properties": {
+        "reminderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_/+\\-]+$"
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Study", "College", "Project", "Personal", "Work", "General"]
+        },
+        "repeatType": {
+          "type": "string",
+          "enum": ["Never", "Daily", "Weekly", "Monthly"]
+        },
+        "notificationType": {
+          "type": "string",
+          "enum": ["Browser", "In-App", "Both"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "snoozed", "completed", "missed"]
+        },
+        "notificationEnabled": {
+          "type": "boolean"
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastNotifiedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastLeadNotifiedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reminderId",
+        "userId",
+        "title",
+        "description",
+        "date",
+        "time",
+        "timezone",
+        "taskId",
+        "category",
+        "repeatType",
+        "notificationType",
+        "status",
+        "notificationEnabled",
+        "snoozedUntil",
+        "lastNotifiedAt",
+        "lastLeadNotifiedAt",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and notification preferences, strictly accessible only by the owner."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "User tasks scoped strictly by userId."
+    },
+    "/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "User reminders scoped strictly by userId with optional validated link to a task owned by the same user."
+    }
+  }
+}
