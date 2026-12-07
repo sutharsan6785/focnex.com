@@ -156,17 +156,17 @@ export function RemindersView({
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Contextual Browser Notification Prompt (only asks when user clicks) */}
       {(!notificationsEnabled || browserPermission !== 'granted') && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
             {browserPermission === 'denied' ? (
               <BellOff className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
             ) : (
               <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
             )}
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                 {browserPermission === 'denied'
                   ? 'Browser notifications are blocked'
@@ -183,12 +183,12 @@ export function RemindersView({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
             {browserPermission === 'denied' || browserPermission === 'unsupported' ? (
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Notification Settings
               </button>
@@ -196,7 +196,7 @@ export function RemindersView({
               <button
                 type="button"
                 onClick={() => void onEnableNotifications()}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Enable Browser Notifications
               </button>
@@ -206,9 +206,9 @@ export function RemindersView({
       )}
 
       {/* Filter & Search Toolbar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg overflow-x-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="w-full lg:w-auto max-w-full min-w-0 flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg overflow-x-auto">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -216,7 +216,7 @@ export function RemindersView({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                  className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                     active
                       ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -231,7 +231,7 @@ export function RemindersView({
           <button
             type="button"
             onClick={() => onOpenNewReminder()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
           >
             <Plus className="w-3.5 h-3.5" />
             New Reminder
@@ -245,38 +245,40 @@ export function RemindersView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search reminders by title, notes, category, or linked task..."
-              className="w-full pl-9 pr-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+              placeholder="Search reminders..."
+              className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
             />
           </div>
 
-          <select
-            aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value as 'All' | Category)}
-            className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
-          >
-            <option value="All">All Categories</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <select
+              aria-label="Filter by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as 'All' | Category)}
+              className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
+            >
+              <option value="All">All Categories</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="Filter by repeat cadence"
-            value={repeatFilter}
-            onChange={(e) => setRepeatFilter(e.target.value as 'All' | RepeatType)}
-            className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
-          >
-            <option value="All">All Repeats</option>
-            {REPEAT_OPTIONS.map((r) => (
-              <option key={r} value={r}>
-                Repeat: {r}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by repeat cadence"
+              value={repeatFilter}
+              onChange={(e) => setRepeatFilter(e.target.value as 'All' | RepeatType)}
+              className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
+            >
+              <option value="All">All Repeats</option>
+              {REPEAT_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  Repeat: {r}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -294,10 +296,10 @@ export function RemindersView({
               return (
                 <div
                   key={rem.reminderId}
-                  className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  className="px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-2">
                       <button
                         type="button"
                         disabled={isCompleted}
@@ -307,7 +309,7 @@ export function RemindersView({
                             ? `${rem.title} is completed`
                             : `Mark "${rem.title}" completed`
                         }
-                        className={`mt-0.5 shrink-0 transition-colors ${
+                        className={`min-h-[36px] min-w-[36px] -ml-2 -my-1.5 flex items-center justify-center shrink-0 transition-colors ${
                           isCompleted
                             ? 'text-emerald-600 dark:text-emerald-400 cursor-default'
                             : 'text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400'
@@ -316,12 +318,12 @@ export function RemindersView({
                         <CheckCircle2 className="w-4 h-4" />
                       </button>
 
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 pt-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => onEditReminder(rem)}
-                            className={`text-sm font-medium text-left hover:text-blue-600 dark:hover:text-blue-400 transition-colors ${
+                            className={`text-sm font-medium text-left break-words hover:text-blue-600 dark:hover:text-blue-400 transition-colors ${
                               isCompleted
                                 ? 'line-through text-slate-400 dark:text-slate-500'
                                 : 'text-slate-900 dark:text-slate-100'
@@ -350,7 +352,7 @@ export function RemindersView({
                         </div>
 
                         {rem.description && (
-                          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 break-words">
                             {rem.description}
                           </p>
                         )}
@@ -395,9 +397,9 @@ export function RemindersView({
                           {linkedTask && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                              <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 max-w-full">
                                 <Link2 className="w-3 h-3 shrink-0" />
-                                Task: {linkedTask.title}
+                                <span className="truncate">Task: {linkedTask.title}</span>
                               </span>
                             </>
                           )}
@@ -407,7 +409,7 @@ export function RemindersView({
                   </div>
 
                   {/* Action Controls */}
-                  <div className="flex items-center gap-1.5 pl-7 lg:pl-0 shrink-0 relative">
+                  <div className="flex flex-wrap items-center gap-1.5 pl-7 lg:pl-0 shrink-0 relative">
                     {!isCompleted ? (
                       <>
                         <div className="relative">
@@ -416,21 +418,21 @@ export function RemindersView({
                             onClick={() =>
                               setOpenSnoozeId(snoozeOpen ? null : rem.reminderId)
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0"
                           >
                             <AlarmClock className="w-3.5 h-3.5" />
                             Snooze
                           </button>
 
                           {snoozeOpen && (
-                            <div className="absolute right-0 mt-1.5 w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg py-1 z-30">
+                            <div className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg py-1 z-30">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setOpenSnoozeId(null);
                                   void onSnoozeReminder(rem, defaultSnoozeMinutes);
                                 }}
-                                className="w-full text-left px-3 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="w-full min-h-[36px] text-left px-3 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                               >
                                 Default ({defaultSnoozeMinutes}m)
                               </button>
@@ -443,7 +445,7 @@ export function RemindersView({
                                     setOpenSnoozeId(null);
                                     void onSnoozeReminder(rem, choice.minutes);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                  className="w-full min-h-[36px] text-left px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                                 >
                                   +{choice.label}
                                 </button>
@@ -455,7 +457,7 @@ export function RemindersView({
                         <button
                           type="button"
                           onClick={() => onEditReminder(rem)}
-                          className="px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100/70 sm:bg-transparent dark:bg-slate-800/70 sm:dark:bg-transparent hover:bg-slate-200/70 sm:hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
                         >
                           Edit
                         </button>
@@ -464,7 +466,7 @@ export function RemindersView({
                       <button
                         type="button"
                         onClick={() => onDuplicateReminder(rem)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100/70 sm:bg-transparent dark:bg-slate-800/70 sm:dark:bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         Schedule Again
@@ -475,7 +477,7 @@ export function RemindersView({
                       type="button"
                       onClick={() => void onDeleteReminder(rem.reminderId)}
                       aria-label={`Delete reminder "${rem.title}"`}
-                      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors shrink-0"
+                      className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -497,7 +499,7 @@ export function RemindersView({
             <button
               type="button"
               onClick={() => onOpenNewReminder()}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+              className="mt-4 min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               Create Reminder

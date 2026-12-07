@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
+  AiMessageItem,
   AppTheme,
   NotificationSettings,
   ReminderFormInput,
@@ -80,8 +81,11 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       userId: user.uid,
       displayName: displayName || 'FocusAI User',
       email,
+      roleTitle: 'Productivity Workspace',
+      bio: '',
+      dailyGoal: 5,
       timezone,
-      theme: 'light',
+      theme: 'dark',
       notificationSettings: createDefaultNotificationSettings(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -92,6 +96,9 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       userId: newProfile.userId,
       displayName: newProfile.displayName,
       email: newProfile.email,
+      roleTitle: newProfile.roleTitle,
+      bio: newProfile.bio,
+      dailyGoal: newProfile.dailyGoal,
       timezone: newProfile.timezone,
       theme: newProfile.theme,
       notificationSettings: newProfile.notificationSettings,
@@ -126,6 +133,9 @@ export async function updateUserProfile(
   userId: string,
   updates: {
     displayName?: string;
+    roleTitle?: string;
+    bio?: string;
+    dailyGoal?: number;
     timezone?: string;
     theme?: AppTheme;
     notificationSettings?: NotificationSettings;
@@ -140,6 +150,19 @@ export async function updateUserProfile(
     const clean = clampString(updates.displayName, VALIDATION_LIMITS.displayNameMaxLength);
     if (clean.length < 1) throw new Error('Display name cannot be empty.');
     payload.displayName = clean;
+  }
+  if (updates.roleTitle !== undefined) {
+    payload.roleTitle = clampString(updates.roleTitle, VALIDATION_LIMITS.roleTitleMaxLength);
+  }
+  if (updates.bio !== undefined) {
+    payload.bio = clampString(updates.bio, VALIDATION_LIMITS.bioMaxLength);
+  }
+  if (updates.dailyGoal !== undefined) {
+    const goal = Math.round(Number(updates.dailyGoal));
+    payload.dailyGoal = Math.max(
+      VALIDATION_LIMITS.dailyGoalMin,
+      Math.min(VALIDATION_LIMITS.dailyGoalMax, Number.isFinite(goal) ? goal : 5)
+    );
   }
   if (updates.timezone !== undefined) {
     const tz = clampString(updates.timezone, VALIDATION_LIMITS.timezoneMaxLength);
@@ -464,11 +487,6 @@ export async function snoozeReminder(
   }
 }
 
-/**
- * Marks a reminder as completed.
- * If the reminder has a repeat cadence (Daily / Weekly / Monthly), atomically creates
- * the next scheduled occurrence in Firestore so recurring reminders continue seamlessly.
- */
 export async function completeReminder(reminder: ReminderItem): Promise<{ nextReminderId?: string }> {
   const path = `reminders/${reminder.reminderId}`;
   const nowIso = new Date().toISOString();
@@ -550,6 +568,85 @@ export async function deleteReminder(reminderId: string): Promise<void> {
   const path = `reminders/${reminderId}`;
   try {
     await deleteDoc(doc(db, 'reminders', reminderId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// AI Assistant Chat History CRUD (/aiMessages)
+// -----------------------------------------------------------------------------
+
+export function subscribeAiMessages(
+  userId: string,
+  onData: (messages: AiMessageItem[]) => void,
+  onError?: (err: Error) => void
+) {
+  const path = 'aiMessages';
+  const q = query(collection(db, 'aiMessages'), where('userId', '==', userId));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => d.data() as AiMessageItem);
+      items.sort((a, b) => {
+        const aMs = a.createdAt?.toMillis?.() ?? 0;
+        const bMs = b.createdAt?.toMillis?.() ?? 0;
+        if (aMs !== bMs) return aMs - bMs;
+        return a.messageId.localeCompare(b.messageId);
+      });
+      onData(items);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function createAiMessage(
+  userId: string,
+  role: 'user' | 'assistant',
+  content: string,
+  actionSummary = ''
+): Promise<string> {
+  const messageId = generateSafeId('msg');
+  const path = `aiMessages/${messageId}`;
+  const cleanContent = clampString(content, VALIDATION_LIMITS.aiContentMaxLength);
+  if (!cleanContent) throw new Error('Message content cannot be empty.');
+
+  const docData = {
+    messageId,
+    userId,
+    role,
+    content: cleanContent,
+    actionSummary: clampString(actionSummary, VALIDATION_LIMITS.aiActionSummaryMaxLength),
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'aiMessages', messageId), docData);
+    return messageId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function clearAiMessages(messages: AiMessageItem[]): Promise<void> {
+  if (messages.length === 0) return;
+  const path = 'aiMessages';
+  try {
+    // Batch delete in chunks of 400 to stay safely within Firestore batch limits
+    for (let i = 0; i < messages.length; i += 400) {
+      const batch = writeBatch(db);
+      const slice = messages.slice(i, i + 400);
+      for (const m of slice) {
+        batch.delete(doc(db, 'aiMessages', m.messageId));
+      }
+      await batch.commit();
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

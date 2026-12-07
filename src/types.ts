@@ -33,10 +33,12 @@ export type AppTheme = 'light' | 'dark';
 
 export type NavSection =
   | 'dashboard'
-  | 'reminders'
-  | 'tasks'
-  | 'calendar'
   | 'analytics'
+  | 'tasks'
+  | 'reminders'
+  | 'calendar'
+  | 'assistant'
+  | 'profile'
   | 'settings';
 
 // Synchronized verbatim with firebase-blueprint.json & firestore.rules
@@ -45,6 +47,10 @@ export const VALIDATION_LIMITS = {
   idPattern: /^[a-zA-Z0-9_\-]+$/,
   displayNameMaxLength: 100,
   emailMaxLength: 254,
+  roleTitleMaxLength: 80,
+  bioMaxLength: 300,
+  dailyGoalMin: 1,
+  dailyGoalMax: 50,
   timezoneMaxLength: 64,
   timezonePattern: /^[A-Za-z0-9_/+\-]+$/,
   titleMinLength: 1,
@@ -54,6 +60,8 @@ export const VALIDATION_LIMITS = {
   timePattern: /^([01]\d|2[0-3]):[0-5]\d$/,
   fcmTokenMaxLength: 512,
   isoMaxLength: 40,
+  aiContentMaxLength: 8000,
+  aiActionSummaryMaxLength: 500,
 } as const;
 
 export interface NotificationSettings {
@@ -75,6 +83,9 @@ export interface UserProfile {
   userId: string;
   displayName: string;
   email: string;
+  roleTitle?: string;
+  bio?: string;
+  dailyGoal?: number;
   timezone: string;
   theme: AppTheme;
   notificationSettings: NotificationSettings;
@@ -117,6 +128,40 @@ export interface ReminderItem {
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+export interface AiMessageItem {
+  messageId: string;
+  userId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  actionSummary: string;
+  createdAt?: Timestamp;
+}
+
+export type AiProposedAction =
+  | {
+      type: 'create_task';
+      payload: {
+        title: string;
+        description: string;
+        dueDate: string;
+        dueTime: string;
+        category: Category;
+        priority: TaskPriority;
+        status: 'todo';
+      };
+    }
+  | {
+      type: 'create_reminder';
+      payload: {
+        title: string;
+        description: string;
+        date: string;
+        time: string;
+        category: Category;
+        repeatType: RepeatType;
+      };
+    };
 
 export interface ReminderFormInput {
   title: string;

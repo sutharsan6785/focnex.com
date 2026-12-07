@@ -108,12 +108,12 @@ export function CalendarView({
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-4 gap-5 sm:gap-6 items-start">
       {/* Main Calendar Grid */}
-      <div className="xl:col-span-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="xl:col-span-3 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         {/* Calendar Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {format(currentMonth, 'MMMM yyyy')}
             </h2>
@@ -122,7 +122,7 @@ export function CalendarView({
                 type="button"
                 aria-label="Previous month"
                 onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-                className="p-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -132,7 +132,7 @@ export function CalendarView({
                   setCurrentMonth(parseISO(todayStr));
                   setSelectedDate(todayStr);
                 }}
-                className="px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[38px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
               >
                 Today
               </button>
@@ -140,7 +140,7 @@ export function CalendarView({
                 type="button"
                 aria-label="Next month"
                 onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-                className="p-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
+                className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -148,11 +148,11 @@ export function CalendarView({
           </div>
 
           {/* Accessible Legend & Visibility Toggles */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
             <button
               type="button"
               onClick={() => setShowTasks((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[34px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
                 showTasks
                   ? 'border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
                   : 'border-slate-200 dark:border-slate-800 text-slate-400'
@@ -164,7 +164,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => setShowActiveReminders((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[34px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
                 showActiveReminders
                   ? 'border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                   : 'border-slate-200 dark:border-slate-800 text-slate-400'
@@ -176,14 +176,14 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => setShowCompletedReminders((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[34px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
                 showCompletedReminders
                   ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-slate-800 text-slate-400'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Completed Reminders
+              Completed
             </button>
           </div>
         </div>
@@ -193,9 +193,10 @@ export function CalendarView({
           {WEEKDAYS.map((day) => (
             <div
               key={day}
-              className="py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400 text-center"
+              className="py-2 px-1 sm:px-3 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 text-center"
             >
-              {day}
+              <span className="sm:hidden">{day.slice(0, 2)}</span>
+              <span className="hidden sm:inline">{day}</span>
             </div>
           ))}
         </div>
@@ -208,6 +209,11 @@ export function CalendarView({
             const isToday = key === todayStr;
             const isSelected = key === selectedDate;
             const bucket = itemsByDate.get(key);
+
+            const activeRemCount = bucket?.activeReminders.length || 0;
+            const taskCount = bucket?.tasks.length || 0;
+            const completedRemCount = bucket?.completedReminders.length || 0;
+            const hasMissed = Boolean(bucket?.activeReminders.some((r) => r.status === 'missed'));
 
             const combinedEntries: Array<
               | { kind: 'reminder'; item: ReminderItem }
@@ -234,15 +240,15 @@ export function CalendarView({
               <div
                 key={key}
                 onClick={() => setSelectedDate(key)}
-                className={`min-h-[112px] p-2 cursor-pointer transition-colors ${
+                className={`min-w-0 min-h-[62px] sm:min-h-[104px] lg:min-h-[112px] p-1 sm:p-2 cursor-pointer transition-colors flex flex-col justify-between sm:justify-start ${
                   isSelected
-                    ? 'bg-blue-50/50 dark:bg-blue-950/30'
+                    ? 'bg-blue-50/60 dark:bg-blue-950/35'
                     : inMonth
                     ? 'bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                     : 'bg-slate-50/50 dark:bg-slate-950/50 text-slate-400 dark:text-slate-600'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-center sm:justify-between mb-1 sm:mb-1.5">
                   <span
                     className={`inline-flex items-center justify-center w-6 h-6 text-xs font-mono-tabular rounded-md ${
                       isToday
@@ -257,13 +263,49 @@ export function CalendarView({
                     {format(day, 'd')}
                   </span>
                   {combinedEntries.length > 0 && (
-                    <span className="text-[11px] font-mono-tabular text-slate-400">
+                    <span className="hidden sm:inline text-[11px] font-mono-tabular text-slate-400">
                       {combinedEntries.length}
                     </span>
                   )}
                 </div>
 
-                <div className="space-y-1">
+                {/* Compact accessible icon indicators on mobile screens (< 640px) */}
+                <div className="sm:hidden flex flex-wrap items-center justify-center gap-1 pb-0.5 min-h-[16px]">
+                  {activeRemCount > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-medium ${
+                        hasMissed
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                      aria-label={`${activeRemCount} reminders`}
+                    >
+                      <Bell className="w-2.5 h-2.5 shrink-0" />
+                      {activeRemCount}
+                    </span>
+                  )}
+                  {taskCount > 0 && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-medium text-blue-600 dark:text-blue-400"
+                      aria-label={`${taskCount} tasks`}
+                    >
+                      <CheckSquare className="w-2.5 h-2.5 shrink-0" />
+                      {taskCount}
+                    </span>
+                  )}
+                  {completedRemCount > 0 && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-medium text-emerald-600 dark:text-emerald-400"
+                      aria-label={`${completedRemCount} completed reminders`}
+                    >
+                      <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                      {completedRemCount}
+                    </span>
+                  )}
+                </div>
+
+                {/* Rich desktop & tablet event list (>= 640px) */}
+                <div className="hidden sm:block space-y-1 min-w-0">
                   {visibleEntries.map((entry) => {
                     if (entry.kind === 'reminder') {
                       const isMissed = entry.item.status === 'missed';
@@ -343,17 +385,17 @@ export function CalendarView({
       </div>
 
       {/* Selected Day Agenda Sidebar */}
-      <aside className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+      <aside className="min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <p className="text-xs text-slate-500 dark:text-slate-400">Selected Day</p>
           <h3 className="mt-0.5 text-base font-semibold text-slate-900 dark:text-slate-100">
             {format(parseISO(selectedDate), 'EEEE, MMM d')}
           </h3>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onOpenNewReminder({ date: selectedDate })}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
             >
               <BellPlus className="w-3.5 h-3.5" />
               Reminder
@@ -361,7 +403,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => onOpenNewTaskForDate(selectedDate)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Task
@@ -369,7 +411,7 @@ export function CalendarView({
           </div>
         </div>
 
-        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 max-h-[600px] overflow-y-auto">
+        <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80 xl:max-h-[600px] xl:overflow-y-auto">
           {selectedBucket.activeReminders.length === 0 &&
           selectedBucket.tasks.length === 0 &&
           selectedBucket.completedReminders.length === 0 ? (
@@ -385,7 +427,7 @@ export function CalendarView({
                   key={rem.reminderId}
                   type="button"
                   onClick={() => onSelectReminder(rem)}
-                  className="w-full text-left px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
+                  className="w-full text-left px-4 sm:px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
                 >
                   <div className="flex items-center gap-2 text-xs">
                     <Bell
@@ -403,7 +445,7 @@ export function CalendarView({
                       {formatDisplayTime(rem.time)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                  <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                     {rem.title}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -418,7 +460,7 @@ export function CalendarView({
                   key={task.taskId}
                   type="button"
                   onClick={() => onSelectTask(task)}
-                  className="w-full text-left px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
+                  className="w-full text-left px-4 sm:px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
                 >
                   <div className="flex items-center gap-2 text-xs">
                     <CheckSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -433,7 +475,7 @@ export function CalendarView({
                     )}
                   </div>
                   <p
-                    className={`mt-1 text-sm font-medium truncate ${
+                    className={`mt-1 text-sm font-medium break-words ${
                       task.status === 'completed'
                         ? 'line-through text-slate-400 dark:text-slate-500'
                         : 'text-slate-900 dark:text-slate-100'
@@ -452,7 +494,7 @@ export function CalendarView({
                   key={rem.reminderId}
                   type="button"
                   onClick={() => onSelectReminder(rem)}
-                  className="w-full text-left px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
+                  className="w-full text-left px-4 sm:px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors block"
                 >
                   <div className="flex items-center gap-2 text-xs">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -464,7 +506,7 @@ export function CalendarView({
                       {formatDisplayTime(rem.time)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400 line-through truncate">
+                  <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-400 line-through break-words">
                     {rem.title}
                   </p>
                 </button>

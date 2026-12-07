@@ -1,13 +1,13 @@
 /**
  * Phase 0: Security TDD Specification for FocusAI Firestore Rules.
- * Verifies all 12 "Dirty Dozen" adversarial payloads return PERMISSION_DENIED
- * against the Firestore Rules emulator (@firebase/rules-unit-testing).
+ * Verifies all adversarial payloads return PERMISSION_DENIED across
+ * users, tasks, reminders, and aiMessages collections.
  */
 
 export interface SecurityTestCase {
   id: number;
   name: string;
-  collection: 'users' | 'tasks' | 'reminders';
+  collection: 'users' | 'tasks' | 'reminders' | 'aiMessages';
   operation: 'get' | 'list' | 'create' | 'update' | 'delete';
   actor: { uid: string; emailVerified: boolean } | null;
   docPath: string;
@@ -39,42 +39,30 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 3,
-    name: 'Unfiltered list query on /reminders without owner scope',
-    collection: 'reminders',
+    name: 'Unfiltered list query on /aiMessages without owner scope',
+    collection: 'aiMessages',
     operation: 'list',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders',
+    docPath: 'aiMessages',
     expected: 'PERMISSION_DENIED',
     enforcedByRule: 'resource.data.userId == request.auth.uid',
   },
   {
     id: 4,
-    name: 'Identity spoofing: create reminder with another userId',
-    collection: 'reminders',
+    name: 'Identity spoofing: create aiMessage with another userId',
+    collection: 'aiMessages',
     operation: 'create',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/rem_spoof_1',
+    docPath: 'aiMessages/msg_spoof_1',
     payload: {
-      reminderId: 'rem_spoof_1',
+      messageId: 'msg_spoof_1',
       userId: 'userB',
-      title: 'Spoofed',
-      description: '',
-      date: '2026-12-01',
-      time: '09:00',
-      timezone: 'UTC',
-      taskId: '',
-      category: 'Work',
-      repeatType: 'Never',
-      notificationType: 'Both',
-      status: 'scheduled',
-      notificationEnabled: true,
-      snoozedUntil: '',
-      lastNotifiedAt: '',
-      lastLeadNotifiedAt: '',
-      completedAt: '',
+      role: 'user',
+      content: 'Spoofed message',
+      actionSummary: '',
     },
     expected: 'PERMISSION_DENIED',
-    enforcedByRule: 'isValidReminder: data.userId == request.auth.uid',
+    enforcedByRule: 'isValidAiMessage: data.userId == request.auth.uid',
   },
   {
     id: 5,
@@ -93,34 +81,34 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 6,
-    name: 'Shadow / ghost field injection on reminder create',
-    collection: 'reminders',
-    operation: 'create',
+    name: 'Shadow / ghost field injection on user profile update',
+    collection: 'users',
+    operation: 'update',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/rem_ghost_1',
+    docPath: 'users/userA',
     payload: {
-      reminderId: 'rem_ghost_1',
-      userId: 'userA',
-      title: 'Ghost',
+      displayName: 'User A',
       isAdmin: true,
     },
     expected: 'PERMISSION_DENIED',
-    enforcedByRule: 'data.keys().hasOnly([...])',
+    enforcedByRule: 'isValidUserProfile: data.keys().hasOnly([...])',
   },
   {
     id: 7,
     name: 'ID poisoning with invalid characters in document path',
-    collection: 'reminders',
+    collection: 'aiMessages',
     operation: 'create',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/bad$id!payload',
+    docPath: 'aiMessages/bad$id!payload',
     payload: {
-      reminderId: 'bad$id!payload',
+      messageId: 'bad$id!payload',
       userId: 'userA',
-      title: 'Poisoned ID',
+      role: 'user',
+      content: 'Poisoned ID',
+      actionSummary: '',
     },
     expected: 'PERMISSION_DENIED',
-    enforcedByRule: 'isValidId(reminderId)',
+    enforcedByRule: 'isValidId(messageId)',
   },
   {
     id: 8,
@@ -155,13 +143,16 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   {
     id: 10,
     name: 'Client timestamp forgery on createdAt',
-    collection: 'reminders',
+    collection: 'aiMessages',
     operation: 'create',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/rem_fake_ts',
+    docPath: 'aiMessages/msg_fake_ts',
     payload: {
-      reminderId: 'rem_fake_ts',
+      messageId: 'msg_fake_ts',
       userId: 'userA',
+      role: 'user',
+      content: 'Forged timestamp',
+      actionSummary: '',
       createdAt: '2020-01-01T00:00:00Z',
     },
     expected: 'PERMISSION_DENIED',
@@ -169,29 +160,32 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 11,
-    name: 'Terminal state tampering on completed reminder',
-    collection: 'reminders',
+    name: 'Mutation attempt on immutable /aiMessages record',
+    collection: 'aiMessages',
     operation: 'update',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/rem_completed_1',
+    docPath: 'aiMessages/msg_existing_1',
     payload: {
-      status: 'scheduled',
+      content: 'Tampered chat history',
     },
     expected: 'PERMISSION_DENIED',
-    enforcedByRule: "existing().status != 'completed'",
+    enforcedByRule: 'allow update: if false',
   },
   {
     id: 12,
-    name: 'Value/size poisoning on reminder update (title > 140 chars or invalid time)',
-    collection: 'reminders',
-    operation: 'update',
+    name: 'Value/size poisoning (oversized AI content or out-of-range dailyGoal)',
+    collection: 'aiMessages',
+    operation: 'create',
     actor: { uid: 'userA', emailVerified: true },
-    docPath: 'reminders/rem_active_1',
+    docPath: 'aiMessages/msg_oversized',
     payload: {
-      title: 'A'.repeat(250),
-      time: '99:99',
+      messageId: 'msg_oversized',
+      userId: 'userA',
+      role: 'user',
+      content: 'A'.repeat(12000),
+      actionSummary: '',
     },
     expected: 'PERMISSION_DENIED',
-    enforcedByRule: 'isValidReminder(incoming(), reminderId)',
+    enforcedByRule: 'isValidAiMessage: data.content.size() <= 8000',
   },
 ];

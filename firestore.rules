@@ -125,6 +125,9 @@ service cloud.firestore {
           'userId',
           'displayName',
           'email',
+          'roleTitle',
+          'bio',
+          'dailyGoal',
           'timezone',
           'theme',
           'notificationSettings',
@@ -135,6 +138,9 @@ service cloud.firestore {
         && data.userId == userId
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('roleTitle' in data) || (data.roleTitle is string && data.roleTitle.size() <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && (!('dailyGoal' in data) || (data.dailyGoal is int && data.dailyGoal >= 1 && data.dailyGoal <= 50))
         && isValidTimezone(data.timezone)
         && data.theme in ['light', 'dark']
         && isValidNotificationSettings(data.notificationSettings)
@@ -248,6 +254,32 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAiMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId',
+          'userId',
+          'role',
+          'content',
+          'actionSummary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId',
+          'userId',
+          'role',
+          'content',
+          'actionSummary',
+          'createdAt'
+        ])
+        && data.messageId == messageId
+        && isValidId(data.messageId)
+        && data.userId == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && data.actionSummary is string && data.actionSummary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
     function ownsLinkedTask(taskId) {
       return taskId == ''
         || (exists(/databases/$(database)/documents/tasks/$(taskId))
@@ -277,9 +309,12 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Update profile & notification preferences
+          // Action: Update profile, personal goals, theme & notification preferences
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName',
+            'roleTitle',
+            'bio',
+            'dailyGoal',
             'timezone',
             'theme',
             'notificationSettings',
@@ -431,6 +466,26 @@ service cloud.firestore {
 
       allow delete: if isVerifiedUser()
         && isValidId(reminderId)
+        && existing().userId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /aiMessages/{messageId} (Immutable owner-scoped chat history)
+    // -------------------------------------------------------------------------
+
+    match /aiMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidAiMessage(incoming(), messageId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(messageId)
         && existing().userId == request.auth.uid;
     }
   }

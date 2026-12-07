@@ -6,6 +6,27 @@
     --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --canvas-bg: #f6f5fa;
+    --surface-bg: rgba(255, 255, 255, 0.88);
+    --surface-border: rgba(109, 40, 217, 0.1);
+    --accent-primary: #7c3aed;
+    --accent-lavender: #a78bfa;
+  }
+
+  .dark {
+    --canvas-bg: #070510;
+    --surface-bg: rgba(16, 12, 30, 0.72);
+    --surface-border: rgba(196, 181, 253, 0.1);
+    --accent-primary: #8b5cf6;
+    --accent-lavender: #c4b5fd;
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -14,7 +35,11 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, .font-display {
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
   }
@@ -27,10 +52,110 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Prevent iOS Safari zoom on focused inputs while keeping compact desktop density */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+/* Dark Purple Futuristic Luxury ambient canvas */
+.luxury-canvas {
+  background-color: #f6f5fa;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -12%, rgba(139, 92, 246, 0.08), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 92% 8%, rgba(167, 139, 250, 0.06), transparent 65%);
+}
+
+.dark .luxury-canvas {
+  background-color: #070510;
+  background-image:
+    radial-gradient(ellipse 72% 48% at 50% -14%, rgba(124, 58, 237, 0.18), transparent 70%),
+    radial-gradient(ellipse 42% 38% at 90% 10%, rgba(167, 139, 250, 0.08), transparent 68%);
+}
+
+/* Frosted obsidian-violet glass surface (light & dark balanced) */
+.glass-surface {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(124, 58, 237, 0.1);
+}
+
+.dark .glass-surface {
+  background-color: rgba(17, 13, 32, 0.72);
+  border-color: rgba(196, 181, 253, 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+    0 12px 32px -18px rgba(0, 0, 0, 0.65);
+}
+
+/* Primary violet-to-lavender luxury CTA gradient */
+.accent-gradient {
+  background-image: linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #5b21b6 100%);
+  box-shadow: 0 8px 22px -10px rgba(124, 58, 237, 0.7);
+}
+
+.accent-gradient:hover {
+  background-image: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
+  box-shadow: 0 10px 26px -8px rgba(139, 92, 246, 0.75);
+}
+
+/* Soft ambient glow reserved for AI visual centerpiece & focal surfaces */
+.ai-orb-halo {
+  box-shadow:
+    0 0 0 1px rgba(196, 181, 253, 0.16),
+    0 18px 50px -16px rgba(139, 92, 246, 0.45);
+}
+
+/* Subtle ambient drift for auth backdrop lighting */
+@keyframes ambientShift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5%, -2.5%, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.auth-orb-primary {
+  animation: ambientShift 16s ease-in-out infinite;
+}
+
+.auth-orb-secondary {
+  animation: ambientShift 20s ease-in-out infinite reverse;
+}
+
+/* Refined scrollbar for dark luxury panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.25);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

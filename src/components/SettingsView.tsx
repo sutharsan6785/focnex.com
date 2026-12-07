@@ -1,18 +1,29 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import {
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  sendPasswordResetEmail,
+  updatePassword,
+  User,
+} from 'firebase/auth';
 import {
   AlertTriangle,
   Bell,
   BellOff,
   CheckCircle2,
   Cloud,
+  Eye,
+  EyeOff,
   Globe,
+  KeyRound,
+  Lock,
   Moon,
   Send,
   ShieldAlert,
   Sun,
   Volume2,
 } from 'lucide-react';
-import { FIREBASE_MESSAGING_SENDER_ID, FIREBASE_PROJECT_ID } from '../firebase';
+import { auth, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_PROJECT_ID } from '../firebase';
 import {
   getNotificationCapability,
   NotificationCapability,
@@ -25,6 +36,7 @@ import { detectBrowserTimezone, getTimezoneOptions } from '../utils/datetime';
 import { playNotificationSound } from '../utils/sound';
 
 interface SettingsViewProps {
+  user: User;
   profile: UserProfile;
   onUpdateProfile: (updates: {
     displayName?: string;
@@ -45,6 +57,7 @@ const SOUND_TONES: Array<{ value: SoundTone; label: string }> = [
 ];
 
 export function SettingsView({
+  user,
   profile,
   onUpdateProfile,
   onPermissionSync,
@@ -59,6 +72,16 @@ export function SettingsView({
   const [savedBanner, setSavedBanner] = useState('');
   const [swStatus, setSwStatus] = useState<string>('');
   const [testNotice, setTestNotice] = useState('');
+
+  // Password management state
+  const hasPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSuccess, setPwdSuccess] = useState('');
 
   useEffect(() => {
     setDisplayName(profile.displayName);
@@ -91,7 +114,6 @@ export function SettingsView({
     const cap = getNotificationCapability();
     let perm = cap.permission;
 
-    // Only request browser permission when the user explicitly turns notifications ON
     if (nextEnabled && cap.supported && cap.permission === 'default') {
       perm = await requestBrowserNotificationPermission();
     }
@@ -164,29 +186,83 @@ export function SettingsView({
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError('');
+    setPwdSuccess('');
+
+    if (newPassword.length < 6) {
+      setPwdError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPwdError('New password and confirmation do not match.');
+      return;
+    }
+    if (!user.email) {
+      setPwdError('No account email found for re-authentication.');
+      return;
+    }
+
+    setPwdLoading(true);
+    try {
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPwdSuccess('Password updated securely.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to update password.';
+      setPwdError(
+        msg.includes('invalid-credential') || msg.includes('wrong-password')
+          ? 'Current password is incorrect.'
+          : msg
+      );
+    } finally {
+      setPwdLoading(false);
+    }
+  };
+
+  const handleSendResetLink = async () => {
+    if (!user.email) return;
+    setPwdError('');
+    setPwdSuccess('');
+    setPwdLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      setPwdSuccess(`Password reset email sent to ${user.email}.`);
+    } catch (err) {
+      setPwdError(err instanceof Error ? err.message : 'Unable to send reset email.');
+    } finally {
+      setPwdLoading(false);
+    }
+  };
+
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-4xl w-full space-y-5 sm:space-y-6">
       {savedBanner && (
         <div className="px-4 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          {savedBanner}
+          <span>{savedBanner}</span>
         </div>
       )}
 
       {/* 1. Profile, Timezone & Appearance */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+      <section className="glass-surface border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Profile, Timezone &amp; Appearance
+            Account, Timezone &amp; Appearance
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Reminders are evaluated accurately in your configured IANA timezone.
           </p>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-name"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -199,11 +275,11 @@ export function SettingsView({
                 maxLength={100}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
+                className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-email"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -215,13 +291,13 @@ export function SettingsView({
                 type="email"
                 disabled
                 value={profile.email}
-                className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 rounded-lg"
+                className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800 rounded-lg"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-tz"
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -229,12 +305,12 @@ export function SettingsView({
                 <Globe className="w-3.5 h-3.5 text-slate-400" />
                 User Timezone
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <select
                   id="settings-tz"
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                  className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
                 >
                   {timezoneOptions.map((tz) => (
                     <option key={tz} value={tz}>
@@ -245,22 +321,22 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setTimezone(detectBrowserTimezone())}
-                  className="px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   Auto-Detect
                 </button>
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Workspace Theme
               </span>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg w-fit">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg w-full sm:w-fit">
                 <button
                   type="button"
                   onClick={() => void persistSettings(ns, { theme: 'light' })}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     profile.theme === 'light'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100'
@@ -272,7 +348,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => void persistSettings(ns, { theme: 'dark' })}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     profile.theme === 'dark'
                       ? 'bg-slate-800 text-slate-100 shadow-xs'
                       : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-100'
@@ -295,22 +371,144 @@ export function SettingsView({
                   timezone,
                 })
               }
-              className="px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white accent-gradient disabled:opacity-60 rounded-lg transition-all whitespace-nowrap shrink-0"
             >
-              {saving ? 'Saving...' : 'Save Profile & Timezone'}
+              {saving ? 'Saving...' : 'Save Account & Timezone'}
             </button>
           </div>
         </div>
       </section>
 
-      {/* 2. Notification Settings */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+      {/* 2. Password & Account Security */}
+      <section className="glass-surface border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+          <Lock className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
           <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Password Management
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Update your account password or request a secure Firebase password reset link.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-4">
+          {pwdError && (
+            <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg break-words">
+              {pwdError}
+            </div>
+          )}
+          {pwdSuccess && (
+            <div className="p-3 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg break-words">
+              {pwdSuccess}
+            </div>
+          )}
+
+          {hasPasswordProvider ? (
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="pwd-current"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
+                    Current Password
+                  </label>
+                  <input
+                    id="pwd-current"
+                    type={showPasswords ? 'text' : 'password'}
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="pwd-new"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
+                    New Password
+                  </label>
+                  <input
+                    id="pwd-new"
+                    type={showPasswords ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="pwd-confirm"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="pwd-confirm"
+                    type={showPasswords ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 self-start"
+                >
+                  {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {showPasswords ? 'Hide passwords' : 'Show passwords'}
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={pwdLoading}
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white accent-gradient disabled:opacity-60 rounded-lg transition-all whitespace-nowrap shrink-0"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {pwdLoading ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                You are signed in via <strong className="text-slate-900 dark:text-slate-200">Google OAuth</strong>. Your primary credentials are managed by Google, or you can request an email reset link to attach a backup password.
+              </p>
+              <button
+                type="button"
+                disabled={pwdLoading}
+                onClick={() => void handleSendResetLink()}
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                {pwdLoading ? 'Sending...' : 'Send Password Reset Email'}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Notification Settings */}
+      <section className="glass-surface border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Notification Settings
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all">
               Persisted in your Firestore profile (`users/{profile.userId}`).
             </p>
           </div>
@@ -321,7 +519,7 @@ export function SettingsView({
             aria-label="Enable notifications"
             onClick={() => void handleToggleMasterNotifications()}
             className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-              ns.enabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+              ns.enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
             }`}
           >
             <span
@@ -332,11 +530,11 @@ export function SettingsView({
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-6">
           {/* Browser Notification Permission Block */}
           <div className="p-4 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2.5 min-w-0">
                 {capability.permission === 'granted' ? (
                   <Bell className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
                 ) : capability.permission === 'denied' ? (
@@ -344,7 +542,7 @@ export function SettingsView({
                 ) : (
                   <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                 )}
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                     Browser Notification Permission:{' '}
                     <span
@@ -374,12 +572,12 @@ export function SettingsView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                 {capability.supported && capability.permission === 'default' && (
                   <button
                     type="button"
                     onClick={() => void handleRequestPermissionClick()}
-                    className="px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold text-white accent-gradient rounded-lg transition-all whitespace-nowrap shrink-0"
                   >
                     Request Permission
                   </button>
@@ -388,7 +586,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={handleSendTestNotification}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     Send Test Notification
@@ -398,14 +596,14 @@ export function SettingsView({
             </div>
 
             {testNotice && (
-              <p className="text-xs font-medium text-blue-600 dark:text-blue-400">{testNotice}</p>
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{testNotice}</p>
             )}
 
             {/* Denied Recovery Guide */}
             {capability.permission === 'denied' && (
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
-                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                   How to re-enable notifications in browser settings
                 </div>
                 <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-5">
@@ -432,7 +630,7 @@ export function SettingsView({
 
           {/* Timing & Behavior Preferences */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-default-time"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -444,11 +642,11 @@ export function SettingsView({
                 type="time"
                 value={ns.defaultTime}
                 onChange={(e) => setNs({ ...ns, defaultTime: e.target.value })}
-                className="w-full px-3 py-2 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-snooze"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -459,7 +657,7 @@ export function SettingsView({
                 id="settings-snooze"
                 value={ns.snoozeDefaultMinutes}
                 onChange={(e) => setNs({ ...ns, snoozeDefaultMinutes: Number(e.target.value) })}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
+                className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
               >
                 {SNOOZE_OPTIONS.map((m) => (
                   <option key={m} value={m}>
@@ -469,7 +667,7 @@ export function SettingsView({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="settings-lead"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -481,7 +679,7 @@ export function SettingsView({
                 disabled={!ns.upcomingAlertsEnabled}
                 value={ns.upcomingLeadMinutes}
                 onChange={(e) => setNs({ ...ns, upcomingLeadMinutes: Number(e.target.value) })}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg disabled:opacity-50"
+                className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg disabled:opacity-50"
               >
                 {LEAD_TIME_OPTIONS.map((m) => (
                   <option key={m} value={m}>
@@ -521,7 +719,7 @@ export function SettingsView({
               },
             ].map((item) => (
               <div key={item.key} className="py-3.5 flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                     {item.title}
                   </p>
@@ -533,7 +731,7 @@ export function SettingsView({
                   aria-checked={item.checked}
                   onClick={() => setNs({ ...ns, [item.key]: !item.checked })}
                   className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-                    item.checked ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                    item.checked ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
                 >
                   <span
@@ -554,13 +752,13 @@ export function SettingsView({
                 Sound Preference
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               <select
                 aria-label="Notification sound tone"
                 disabled={!ns.soundEnabled}
                 value={ns.soundTone}
                 onChange={(e) => setNs({ ...ns, soundTone: e.target.value as SoundTone })}
-                className="px-3 py-1.5 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg disabled:opacity-50"
+                className="w-full sm:w-auto min-w-0 min-h-[42px] sm:min-h-0 px-3 py-1.5 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg disabled:opacity-50"
               >
                 {SOUND_TONES.map((t) => (
                   <option key={t.value} value={t.value}>
@@ -572,7 +770,7 @@ export function SettingsView({
                 type="button"
                 disabled={!ns.soundEnabled || ns.soundTone === 'none'}
                 onClick={() => playNotificationSound(ns.soundTone)}
-                className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Preview Sound
               </button>
@@ -584,7 +782,7 @@ export function SettingsView({
               type="button"
               disabled={saving}
               onClick={() => void persistSettings(ns)}
-              className="px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white accent-gradient disabled:opacity-60 rounded-lg transition-all whitespace-nowrap shrink-0"
             >
               {saving ? 'Saving...' : 'Save Notification Preferences'}
             </button>
@@ -592,21 +790,21 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* 3. Background & Push Notification Architecture (Real-World Limitation) */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+      {/* 4. Background & Push Notification Architecture */}
+      <section className="glass-surface border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Cloud className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Background Push &amp; Firebase Cloud Messaging Readiness
             </h2>
           </div>
-          <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+          <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400 break-all">
             Project: {FIREBASE_PROJECT_ID}
           </span>
         </div>
 
-        <div className="p-6 space-y-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        <div className="p-4 sm:p-6 space-y-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed break-words">
           <p>
             <strong className="text-slate-900 dark:text-slate-100">Real-world browser limitation:</strong>{' '}
             Client-side timers and the Web Notifications API only fire while FocusAI is open in a
@@ -614,21 +812,11 @@ export function SettingsView({
             detected and surfaced automatically the next time you open FocusAI.
           </p>
 
-          <p>
-            To deliver guaranteed background push notifications even when FocusAI is closed, the
-            application is pre-wired for{' '}
-            <strong className="text-slate-900 dark:text-slate-100">
-              Firebase Cloud Messaging (FCM)
-            </strong>{' '}
-            with a push-ready Service Worker (<code>/firebase-messaging-sw.js</code>) and an{' '}
-            <code>fcmToken</code> field in your Firestore profile.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
             <button
               type="button"
               onClick={() => void handleRegisterServiceWorker()}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               Register Notification Service Worker
             </button>
@@ -640,42 +828,15 @@ export function SettingsView({
               · Push API:{' '}
               <strong className="text-slate-800 dark:text-slate-200">
                 {capability.pushManagerSupported ? 'Supported' : 'Unsupported'}
-              </strong>
+              </strong>{' '}
+              · Sender ID:{' '}
+              <code className="font-mono-tabular break-all">{FIREBASE_MESSAGING_SENDER_ID}</code>
             </span>
           </div>
 
           {swStatus && (
-            <p className="text-xs font-medium text-blue-600 dark:text-blue-400">{swStatus}</p>
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400 break-words">{swStatus}</p>
           )}
-
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              Additional Firebase Configuration Required for Closed-Tab Push Delivery:
-            </p>
-            <ol className="list-decimal pl-5 space-y-1.5">
-              <li>
-                <strong>Enable Web Push Certificates (VAPID Key):</strong> In Firebase Console →
-                Project Settings → Cloud Messaging (Sender ID:{' '}
-                <code className="font-mono-tabular">{FIREBASE_MESSAGING_SENDER_ID}</code>), generate
-                a Web Push key pair and pass it to <code>getToken(messaging, {'{ vapidKey }'})</code>{' '}
-                to store the device token in <code>users/{'{userId}'}.notificationSettings.fcmToken</code>.
-              </li>
-              <li>
-                <strong>Deploy Scheduled Cloud Function / Cloud Tasks Job:</strong> On a Firebase
-                Blaze plan, deploy a 1-minute scheduled Cloud Function (<code>onSchedule</code>)
-                that queries due Firestore <code>reminders</code> where{' '}
-                <code>status == &quot;scheduled&quot;</code> and <code>notificationEnabled == true</code>,
-                dispatches payloads via <code>admin.messaging().send()</code>, and writes{' '}
-                <code>lastNotifiedAt</code> atomically to prevent duplicates.
-              </li>
-              <li>
-                <strong>Service Worker Handling:</strong> <code>public/firebase-messaging-sw.js</code>{' '}
-                already handles incoming <code>push</code> payloads and{' '}
-                <code>notificationclick</code> actions (<em>Mark Completed</em> and{' '}
-                <em>Snooze 15m</em>) and relays them back to FocusAI.
-              </li>
-            </ol>
-          </div>
         </div>
       </section>
     </div>

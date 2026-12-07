@@ -1,32 +1,42 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   Bell,
+  Bot,
   Calendar as CalendarIcon,
   CheckCircle2,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
   LogOut,
   Menu,
   Plus,
   Settings as SettingsIcon,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
+import { AssistantView } from './components/AssistantView';
+import { AuthScreen, EmailVerificationGate } from './components/AuthScreen';
 import { CalendarView } from './components/CalendarView';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NotificationBanner } from './components/NotificationBanner';
+import { ProfileView } from './components/ProfileView';
 import { ReminderModal } from './components/ReminderModal';
 import { RemindersView } from './components/RemindersView';
 import { SettingsView } from './components/SettingsView';
 import { TaskModal } from './components/TaskModal';
 import { TasksView } from './components/TasksView';
-import { auth, googleProvider } from './firebase';
+import { auth } from './firebase';
 import { useReminderScheduler } from './hooks/useReminderScheduler';
 import {
+  clearAiMessages,
   completeReminder,
+  createAiMessage,
   createDefaultNotificationSettings,
   createReminder,
   createTask,
@@ -35,6 +45,7 @@ import {
   ensureUserProfile,
   seedSampleSchedule,
   snoozeReminder,
+  subscribeAiMessages,
   subscribeReminders,
   subscribeTasks,
   subscribeUserProfile,
@@ -47,6 +58,7 @@ import {
   requestBrowserNotificationPermission,
 } from './services/pushArchitecture';
 import {
+  AiMessageItem,
   AppTheme,
   BrowserPermissionState,
   NavSection,
@@ -61,36 +73,69 @@ import {
 import { detectBrowserTimezone, getEffectiveReminderEpochMs } from './utils/datetime';
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof LayoutDashboard }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'reminders', label: 'Reminders', icon: Bell },
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'reminders', label: 'Reminders', icon: Bell },
   { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  { id: 'assistant', label: 'AI Assistant', icon: Bot },
+  { id: 'profile', label: 'Profile', icon: UserIcon },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 
 const SECTION_LABELS: Record<NavSection, string> = {
-  dashboard: 'Dashboard',
-  reminders: 'Reminders',
+  dashboard: 'Home',
   tasks: 'Tasks',
+  reminders: 'Reminders',
   calendar: 'Calendar',
   analytics: 'Analytics',
+  assistant: 'AI Assistant',
+  profile: 'Profile',
   settings: 'Settings',
 };
+
+const HASH_TO_SECTION: Record<string, NavSection> = {
+  home: 'dashboard',
+  dashboard: 'dashboard',
+  tasks: 'tasks',
+  reminders: 'reminders',
+  calendar: 'calendar',
+  analytics: 'analytics',
+  assistant: 'assistant',
+  profile: 'profile',
+  settings: 'settings',
+};
+
+const SECTION_TO_HASH: Record<NavSection, string> = {
+  dashboard: '#/home',
+  tasks: '#/tasks',
+  reminders: '#/reminders',
+  calendar: '#/calendar',
+  analytics: '#/analytics',
+  assistant: '#/assistant',
+  profile: '#/profile',
+  settings: '#/settings',
+};
+
+function readSectionFromHash(): NavSection {
+  const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  return HASH_TO_SECTION[raw] || 'dashboard';
+}
 
 function FocusAIApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [signingIn, setSigningIn] = useState(false);
+  const [verifiedTick, setVerifiedTick] = useState(0);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [aiMessages, setAiMessages] = useState<AiMessageItem[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [firestoreError, setFirestoreError] = useState<Error | null>(null);
 
-  const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
+  const [activeSection, setActiveSection] = useState<NavSection>(() => readSectionFromHash());
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -111,11 +156,34 @@ function FocusAIApp() {
     throw firestoreError;
   }
 
+  const navigateTo = useCallback((section: NavSection) => {
+    setActiveSection(section);
+    setMobileMenuOpen(false);
+    const nextHash = SECTION_TO_HASH[section];
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  // Browser Back / Forward history synchronization
+  useEffect(() => {
+    const onHashChange = () => {
+      setActiveSection(readSectionFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('popstate', onHashChange);
+    };
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     window.setTimeout(() => {
       setToastMessage((curr) => (curr === msg ? '' : curr));
-    }, 3500);
+    }, 3600);
   }, []);
 
   // Auth listener
@@ -123,7 +191,7 @@ function FocusAIApp() {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
-      if (nextUser) {
+      if (nextUser && nextUser.emailVerified) {
         setDataLoading(true);
         try {
           await ensureUserProfile(nextUser);
@@ -134,15 +202,17 @@ function FocusAIApp() {
         setProfile(null);
         setTasks([]);
         setReminders([]);
+        setAiMessages([]);
         setDataLoading(false);
       }
     });
     return unsub;
   }, []);
 
-  // Firestore real-time subscriptions (strictly auth-gated)
+  // Firestore real-time subscriptions (strictly gated on authReady + verified email)
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !user.emailVerified) return;
+
     let profileLoaded = false;
     let tasksLoaded = false;
     let remindersLoaded = false;
@@ -183,16 +253,25 @@ function FocusAIApp() {
       (err) => setFirestoreError(err)
     );
 
+    const unsubAi = subscribeAiMessages(
+      user.uid,
+      (m) => {
+        setAiMessages(m);
+      },
+      (err) => setFirestoreError(err)
+    );
+
     return () => {
       unsubProfile();
       unsubTasks();
       unsubReminders();
+      unsubAi();
     };
-  }, [authReady, user]);
+  }, [authReady, user, verifiedTick]);
 
-  // Apply light/dark theme class on <html>
+  // Apply light/dark theme class on <html> (defaults to dark luxury theme)
   useEffect(() => {
-    const theme = profile?.theme || 'light';
+    const theme: AppTheme = profile?.theme || 'dark';
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [profile?.theme]);
 
@@ -202,24 +281,21 @@ function FocusAIApp() {
     [profile?.notificationSettings]
   );
 
-  // Handlers
-  const handleSignIn = async () => {
-    setSigningIn(true);
-    setAuthError('');
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Unable to complete Google sign-in. Please try again.'
-      );
-    } finally {
-      setSigningIn(false);
-    }
-  };
+  const effectiveDisplayName =
+    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'User';
+
+  const initials = useMemo(() => {
+    const parts = effectiveDisplayName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'FA';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }, [effectiveDisplayName]);
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setMobileMenuOpen(false);
     setActiveSection('dashboard');
+    window.location.hash = '#/home';
   };
 
   const handleOpenNewReminder = useCallback((prefill?: Partial<ReminderFormInput>) => {
@@ -273,7 +349,9 @@ function FocusAIApp() {
       if (rem.status === 'completed') return;
       const result = await completeReminder(rem);
       if (result.nextReminderId) {
-        showToast(`Completed "${rem.title}" · Next ${rem.repeatType.toLowerCase()} occurrence scheduled.`);
+        showToast(
+          `Completed "${rem.title}" · Next ${rem.repeatType.toLowerCase()} occurrence scheduled.`
+        );
       } else {
         showToast(`Completed "${rem.title}".`);
       }
@@ -285,7 +363,9 @@ function FocusAIApp() {
     async (rem: ReminderItem, minutes: number) => {
       if (rem.status === 'completed') return;
       await snoozeReminder(rem, minutes);
-      showToast(`Snoozed "${rem.title}" for ${minutes >= 60 ? `${minutes / 60}h` : `${minutes}m`}.`);
+      showToast(
+        `Snoozed "${rem.title}" for ${minutes >= 60 ? `${minutes / 60}h` : `${minutes}m`}.`
+      );
     },
     [showToast]
   );
@@ -334,6 +414,9 @@ function FocusAIApp() {
   const handleUpdateProfile = useCallback(
     async (updates: {
       displayName?: string;
+      roleTitle?: string;
+      bio?: string;
+      dailyGoal?: number;
       timezone?: string;
       theme?: AppTheme;
       notificationSettings?: NotificationSettings;
@@ -362,6 +445,19 @@ function FocusAIApp() {
     }
   }, [user, effectiveSettings, showToast]);
 
+  const handleSaveAiMessage = useCallback(
+    async (role: 'user' | 'assistant', content: string, actionSummary?: string) => {
+      if (!user) return;
+      await createAiMessage(user.uid, role, content, actionSummary || '');
+    },
+    [user]
+  );
+
+  const handleClearAiMessages = useCallback(async () => {
+    await clearAiMessages(aiMessages);
+    showToast('Conversation history cleared.');
+  }, [aiMessages, showToast]);
+
   const { activeAlerts, nowMs, dismissAlert, dismissAlertsForReminder } = useReminderScheduler({
     reminders,
     settings: profile ? effectiveSettings : null,
@@ -370,7 +466,6 @@ function FocusAIApp() {
     onSnoozeReminder: handleSnoozeReminder,
   });
 
-  // Count overdue/active reminders for subtle numeric navigation metadata (unboxed text, no pills)
   const overdueCount = useMemo(
     () =>
       reminders.filter(
@@ -381,77 +476,105 @@ function FocusAIApp() {
     [reminders, nowMs]
   );
 
-  // Loading auth splash
+  // Lock background scroll while mobile navigation drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileMenuOpen]);
+
+  // Animated Loading Splash
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
-          Loading FocusAI...
-        </div>
+      <div className="min-h-screen luxury-canvas flex flex-col items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.25 }}
+          className="flex flex-col items-center gap-4"
+        >
+          <div className="w-11 h-11 rounded-2xl accent-gradient flex items-center justify-center text-white font-display font-bold text-lg shadow-lg">
+            F
+          </div>
+          <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600 dark:text-violet-200/80">
+            <span className="w-4 h-4 rounded-full border-2 border-violet-500/30 border-t-violet-400 animate-spin" />
+            Loading FocusAI...
+          </div>
+        </motion.div>
       </div>
     );
   }
 
-  // Unauthenticated Sign-In Screen
+  // Unauthenticated Screen
   if (!user) {
+    return <AuthScreen />;
+  }
+
+  // Email verification gate for newly signed-up Email/Password accounts
+  if (!user.emailVerified) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between p-6">
-        <header className="max-w-5xl w-full mx-auto flex items-center justify-between py-2">
-          <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 font-display whitespace-nowrap shrink-0">
-            FocusAI
-          </span>
-        </header>
-
-        <main className="max-w-md w-full mx-auto my-auto py-12">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Sign in to FocusAI
-            </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Manage your reminders, linked tasks, calendar schedule, and browser notification
-              preferences with private Firestore sync.
-            </p>
-
-            {authError && (
-              <div className="mt-4 p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg">
-                {authError}
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={() => void handleSignIn()}
-              className="mt-6 w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
-            >
-              {signingIn ? 'Signing in...' : 'Continue with Google'}
-            </button>
-
-            <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
-              <p>Each account accesses only its own Firestore reminders, tasks, and profile.</p>
-              <p>Timezone-accurate scheduling with snooze, recurring rules, and desktop alerts.</p>
-            </div>
-          </div>
-        </main>
-
-        <footer className="max-w-5xl w-full mx-auto text-center text-xs text-slate-400 py-2">
-          FocusAI Workspace
-        </footer>
-      </div>
+      <EmailVerificationGate
+        user={user}
+        onVerified={async () => {
+          setDataLoading(true);
+          await ensureUserProfile(user);
+          setVerifiedTick((t) => t + 1);
+        }}
+      />
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 sticky top-0 h-screen">
-        <div className="h-16 px-6 flex items-center border-b border-slate-200 dark:border-slate-800">
-          <span className="text-lg font-bold tracking-tight font-display text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
-            FocusAI
-          </span>
+    <div className="min-h-screen w-full overflow-x-clip luxury-canvas text-slate-900 dark:text-[#f4f2fa] flex">
+      {/* Desktop Collapsible Luxury Sidebar */}
+      <motion.aside
+        animate={{ width: sidebarCollapsed ? 76 : 256 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        className="hidden md:flex md:flex-col shrink-0 glass-surface border-r border-violet-500/12 dark:border-violet-200/10 sticky top-0 h-screen z-30"
+      >
+        {/* Brand Row */}
+        <div
+          className={`h-16 flex items-center border-b border-violet-500/10 dark:border-violet-200/10 ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => navigateTo('dashboard')}
+            className="flex items-center gap-2.5 min-w-0 focus:outline-none"
+            title="FocusAI Home"
+          >
+            <span className="w-8 h-8 rounded-xl accent-gradient flex items-center justify-center text-white font-display font-bold text-sm shrink-0">
+              F
+            </span>
+            {!sidebarCollapsed && (
+              <span className="text-base font-bold tracking-tight font-display text-slate-900 dark:text-white whitespace-nowrap">
+                FocusAI
+              </span>
+            )}
+          </button>
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-violet-300/60 dark:hover:text-white hover:bg-violet-500/10 rounded-lg transition-colors shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
+        {/* Navigation Links */}
+        <nav
+          className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto"
+          aria-label="Main navigation"
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -459,19 +582,36 @@ function FocusAIApp() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveSection(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+                title={sidebarCollapsed ? item.label : undefined}
+                onClick={() => navigateTo(item.id)}
+                className={`relative w-full flex items-center ${
+                  sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'
+                } py-2.5 text-sm font-medium rounded-xl transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                    ? 'text-violet-900 dark:text-white'
+                    : 'text-slate-600 dark:text-violet-200/65 hover:text-slate-900 dark:hover:text-white hover:bg-violet-500/6 dark:hover:bg-violet-400/8'
                 }`}
               >
-                <span className="flex items-center gap-3">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="active-nav-indicator"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-xl bg-violet-500/12 dark:bg-violet-500/18 border border-violet-500/20 dark:border-violet-400/25"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active
+                        ? 'text-violet-700 dark:text-violet-300'
+                        : 'text-slate-500 dark:text-violet-300/60'
+                    }`}
+                  />
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </span>
-                {item.id === 'reminders' && overdueCount > 0 && (
-                  <span className="text-xs font-mono-tabular font-semibold text-red-600 dark:text-red-400">
+                {!sidebarCollapsed && item.id === 'reminders' && overdueCount > 0 && (
+                  <span className="relative z-10 text-xs font-mono-tabular font-semibold text-rose-600 dark:text-rose-400">
                     {overdueCount}
                   </span>
                 )}
@@ -480,236 +620,381 @@ function FocusAIApp() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                {profile?.displayName || user.displayName || 'User'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {effectiveTimezone}
-              </p>
-            </div>
+        {/* Expand button when collapsed */}
+        {sidebarCollapsed && (
+          <div className="px-2.5 pb-2 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="p-2 text-slate-500 hover:text-slate-900 dark:text-violet-300/60 dark:hover:text-white hover:bg-violet-500/10 rounded-lg transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Account Footer */}
+        <div className="p-3 border-t border-violet-500/10 dark:border-violet-200/10">
+          <div
+            className={`flex items-center ${
+              sidebarCollapsed ? 'flex-col gap-2' : 'justify-between gap-2'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => navigateTo('profile')}
+              title={effectiveDisplayName}
+              className="flex items-center gap-2.5 min-w-0 text-left rounded-xl p-1 hover:bg-violet-500/10 transition-colors"
+            >
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={effectiveDisplayName}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full object-cover border border-violet-400/30 shrink-0"
+                />
+              ) : (
+                <span className="w-8 h-8 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-700 dark:text-violet-200 text-xs font-semibold flex items-center justify-center shrink-0">
+                  {initials}
+                </span>
+              )}
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                    {effectiveDisplayName}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-violet-300/55 truncate">
+                    {effectiveTimezone}
+                  </p>
+                </div>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => void handleSignOut()}
               title="Sign out"
               aria-label="Sign out"
-              className="p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+              className="p-2 text-slate-500 hover:text-rose-600 dark:text-violet-300/60 dark:hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
-      </aside>
+      </motion.aside>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden flex">
+      {/* Mobile Animated Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
           <div
-            className="fixed inset-0 bg-slate-950/50"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative w-64 max-w-[80vw] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full z-50">
-            <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-              <span className="text-base font-bold font-display">FocusAI</span>
-              <button
-                type="button"
-                aria-label="Close navigation"
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <nav className="flex-1 p-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSection(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-lg ${
-                      active
-                        ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon className="w-4 h-4" />
-                      {item.label}
-                    </span>
-                    {item.id === 'reminders' && overdueCount > 0 && (
-                      <span className="text-xs font-mono-tabular font-semibold text-red-600 dark:text-red-400">
-                        {overdueCount}
+            className="fixed inset-0 z-50 md:hidden flex"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-[#05030b]/70 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-72 max-w-[85vw] bg-white dark:bg-[#0e0a1d] border-r border-violet-500/15 dark:border-violet-200/10 flex flex-col h-full z-50 shadow-2xl"
+            >
+              <div className="h-14 px-4 flex items-center justify-between border-b border-violet-500/10 dark:border-violet-200/10 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg accent-gradient flex items-center justify-center text-white font-display font-bold text-xs">
+                    F
+                  </span>
+                  <span className="text-base font-bold font-display text-slate-900 dark:text-white">
+                    FocusAI
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close navigation"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-violet-300/70 dark:hover:text-white rounded-lg"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Mobile navigation">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateTo(item.id)}
+                      className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 text-sm font-medium rounded-xl transition-colors ${
+                        active
+                          ? 'bg-violet-500/14 dark:bg-violet-500/20 text-violet-900 dark:text-white border border-violet-500/25'
+                          : 'text-slate-600 dark:text-violet-200/70 hover:bg-violet-500/8'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active
+                              ? 'text-violet-700 dark:text-violet-300'
+                              : 'text-slate-500 dark:text-violet-300/60'
+                          }`}
+                        />
+                        <span>{item.label}</span>
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign Out
-              </button>
-            </div>
+                      {item.id === 'reminders' && overdueCount > 0 && (
+                        <span className="text-xs font-mono-tabular font-semibold text-rose-600 dark:text-rose-400">
+                          {overdueCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="p-4 border-t border-violet-500/10 dark:border-violet-200/10 space-y-3 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0 px-1">
+                  <span className="w-8 h-8 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-700 dark:text-violet-200 text-xs font-semibold flex items-center justify-center shrink-0">
+                    {initials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                      {effectiveDisplayName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-violet-300/60 truncate">
+                      {effectiveTimezone}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3.5 py-2.5 text-sm font-medium text-slate-700 dark:text-violet-100 bg-slate-100 dark:bg-white/6 hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-colors"
+                >
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  Sign Out
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Bar Contract: Breadcrumb left, 1 Primary CTA right */}
-        <header className="h-16 px-4 sm:px-8 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 sm:h-16 px-3.5 sm:px-6 lg:px-8 glass-surface border-b border-violet-500/10 dark:border-violet-200/10 flex items-center justify-between gap-3 sticky top-0 z-20">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open menu"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
+              className="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center text-slate-600 dark:text-violet-200/80 hover:bg-violet-500/10 rounded-xl shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 dark:text-slate-500 hidden sm:inline whitespace-nowrap">
+              <span className="text-slate-400 dark:text-violet-300/50 hidden sm:inline whitespace-nowrap">
                 FocusAI
               </span>
-              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">
+              <span
+                className="text-slate-300 dark:text-violet-300/25 hidden sm:inline"
+                aria-hidden="true"
+              >
                 /
               </span>
-              <h1 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+              <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate font-display">
                 {SECTION_LABELS[activeSection]}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleOpenNewReminder()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              New Reminder
-            </button>
+          <div className="flex items-center shrink-0">
+            {activeSection === 'tasks' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTask(null);
+                  setTaskDefaultDate(undefined);
+                  setTaskModalOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 min-h-[40px] sm:min-h-[36px] py-2 text-xs font-medium text-white accent-gradient rounded-xl transition-all whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>New Task</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleOpenNewReminder()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 min-h-[40px] sm:min-h-[36px] py-2 text-xs font-medium text-white accent-gradient rounded-xl transition-all whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>New Reminder</span>
+              </button>
+            )}
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
-          {activeSection === 'dashboard' && (
-            <DashboardView
-              reminders={reminders}
-              tasks={tasks}
-              timezone={effectiveTimezone}
-              defaultReminderTime={effectiveSettings.defaultTime}
-              defaultSnoozeMinutes={effectiveSettings.snoozeDefaultMinutes}
-              nowMs={nowMs}
-              loading={dataLoading}
-              onQuickCreateReminder={async (input) => {
-                await handleSaveReminder(input);
-              }}
-              onOpenNewReminder={handleOpenNewReminder}
-              onEditReminder={handleEditReminder}
-              onCompleteReminder={handleCompleteReminder}
-              onSnoozeReminder={handleSnoozeReminder}
-              onNavigate={setActiveSection}
-              onOpenNewTask={() => {
-                setEditingTask(null);
-                setTaskDefaultDate(undefined);
-                setTaskModalOpen(true);
-              }}
-              onCompleteTask={(t) => handleUpdateTaskStatus(t, 'completed')}
-              onSeedSampleSchedule={async () => {
-                await seedSampleSchedule(user.uid, effectiveTimezone);
-                showToast('Sample schedule created in Firestore.');
-              }}
-            />
-          )}
+        <main className="flex-1 w-full min-w-0 p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSection}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full min-w-0"
+            >
+              {activeSection === 'dashboard' && (
+                <DashboardView
+                  userName={effectiveDisplayName}
+                  reminders={reminders}
+                  tasks={tasks}
+                  timezone={effectiveTimezone}
+                  defaultReminderTime={effectiveSettings.defaultTime}
+                  defaultSnoozeMinutes={effectiveSettings.snoozeDefaultMinutes}
+                  nowMs={nowMs}
+                  loading={dataLoading}
+                  onQuickCreateReminder={async (input) => {
+                    await handleSaveReminder(input);
+                  }}
+                  onOpenNewReminder={handleOpenNewReminder}
+                  onEditReminder={handleEditReminder}
+                  onCompleteReminder={handleCompleteReminder}
+                  onSnoozeReminder={handleSnoozeReminder}
+                  onNavigate={navigateTo}
+                  onOpenNewTask={() => {
+                    setEditingTask(null);
+                    setTaskDefaultDate(undefined);
+                    setTaskModalOpen(true);
+                  }}
+                  onEditTask={(task) => {
+                    setEditingTask(task);
+                    setTaskModalOpen(true);
+                  }}
+                  onCompleteTask={(t) => handleUpdateTaskStatus(t, 'completed')}
+                  onSeedSampleSchedule={async () => {
+                    await seedSampleSchedule(user.uid, effectiveTimezone);
+                    showToast('Sample schedule created in Firestore.');
+                  }}
+                />
+              )}
 
-          {activeSection === 'reminders' && (
-            <RemindersView
-              reminders={reminders}
-              tasks={tasks}
-              timezone={effectiveTimezone}
-              nowMs={nowMs}
-              defaultSnoozeMinutes={effectiveSettings.snoozeDefaultMinutes}
-              browserPermission={browserPermission}
-              notificationsEnabled={effectiveSettings.enabled}
-              onEnableNotifications={handleEnableBrowserNotifications}
-              onOpenSettings={() => setActiveSection('settings')}
-              onOpenNewReminder={handleOpenNewReminder}
-              onEditReminder={handleEditReminder}
-              onCompleteReminder={handleCompleteReminder}
-              onSnoozeReminder={handleSnoozeReminder}
-              onDeleteReminder={handleDeleteReminder}
-              onDuplicateReminder={handleDuplicateReminder}
-            />
-          )}
+              {activeSection === 'reminders' && (
+                <RemindersView
+                  reminders={reminders}
+                  tasks={tasks}
+                  timezone={effectiveTimezone}
+                  nowMs={nowMs}
+                  defaultSnoozeMinutes={effectiveSettings.snoozeDefaultMinutes}
+                  browserPermission={browserPermission}
+                  notificationsEnabled={effectiveSettings.enabled}
+                  onEnableNotifications={handleEnableBrowserNotifications}
+                  onOpenSettings={() => navigateTo('settings')}
+                  onOpenNewReminder={handleOpenNewReminder}
+                  onEditReminder={handleEditReminder}
+                  onCompleteReminder={handleCompleteReminder}
+                  onSnoozeReminder={handleSnoozeReminder}
+                  onDeleteReminder={handleDeleteReminder}
+                  onDuplicateReminder={handleDuplicateReminder}
+                />
+              )}
 
-          {activeSection === 'tasks' && (
-            <TasksView
-              tasks={tasks}
-              reminders={reminders}
-              timezone={effectiveTimezone}
-              defaultReminderTime={effectiveSettings.defaultTime}
-              onOpenNewTask={() => {
-                setEditingTask(null);
-                setTaskDefaultDate(undefined);
-                setTaskModalOpen(true);
-              }}
-              onEditTask={(task) => {
-                setEditingTask(task);
-                setTaskModalOpen(true);
-              }}
-              onUpdateTaskStatus={handleUpdateTaskStatus}
-              onDeleteTask={handleDeleteTask}
-              onOpenNewReminder={handleOpenNewReminder}
-              onEditReminder={handleEditReminder}
-            />
-          )}
+              {activeSection === 'tasks' && (
+                <TasksView
+                  tasks={tasks}
+                  reminders={reminders}
+                  timezone={effectiveTimezone}
+                  defaultReminderTime={effectiveSettings.defaultTime}
+                  onOpenNewTask={() => {
+                    setEditingTask(null);
+                    setTaskDefaultDate(undefined);
+                    setTaskModalOpen(true);
+                  }}
+                  onEditTask={(task) => {
+                    setEditingTask(task);
+                    setTaskModalOpen(true);
+                  }}
+                  onUpdateTaskStatus={handleUpdateTaskStatus}
+                  onDeleteTask={handleDeleteTask}
+                  onOpenNewReminder={handleOpenNewReminder}
+                  onEditReminder={handleEditReminder}
+                />
+              )}
 
-          {activeSection === 'calendar' && (
-            <CalendarView
-              reminders={reminders}
-              tasks={tasks}
-              timezone={effectiveTimezone}
-              onSelectReminder={handleEditReminder}
-              onSelectTask={(task) => {
-                setEditingTask(task);
-                setTaskModalOpen(true);
-              }}
-              onOpenNewReminder={handleOpenNewReminder}
-              onOpenNewTaskForDate={(date) => {
-                setEditingTask(null);
-                setTaskDefaultDate(date);
-                setTaskModalOpen(true);
-              }}
-            />
-          )}
+              {activeSection === 'calendar' && (
+                <CalendarView
+                  reminders={reminders}
+                  tasks={tasks}
+                  timezone={effectiveTimezone}
+                  onSelectReminder={handleEditReminder}
+                  onSelectTask={(task) => {
+                    setEditingTask(task);
+                    setTaskModalOpen(true);
+                  }}
+                  onOpenNewReminder={handleOpenNewReminder}
+                  onOpenNewTaskForDate={(date) => {
+                    setEditingTask(null);
+                    setTaskDefaultDate(date);
+                    setTaskModalOpen(true);
+                  }}
+                />
+              )}
 
-          {activeSection === 'analytics' && (
-            <AnalyticsView reminders={reminders} tasks={tasks} timezone={effectiveTimezone} />
-          )}
+              {activeSection === 'analytics' && (
+                <AnalyticsView reminders={reminders} tasks={tasks} timezone={effectiveTimezone} />
+              )}
 
-          {activeSection === 'settings' && profile && (
-            <SettingsView
-              profile={profile}
-              onUpdateProfile={handleUpdateProfile}
-              onPermissionSync={() =>
-                setBrowserPermission(getNotificationCapability().permission)
-              }
-            />
-          )}
+              {activeSection === 'assistant' && (
+                <AssistantView
+                  messages={aiMessages}
+                  tasks={tasks}
+                  reminders={reminders}
+                  userName={effectiveDisplayName}
+                  timezone={effectiveTimezone}
+                  onSaveMessage={handleSaveAiMessage}
+                  onClearMessages={handleClearAiMessages}
+                  onCreateTask={async (input) => handleSaveTask(input)}
+                  onCreateReminder={async (input) => handleSaveReminder(input)}
+                  onNavigate={navigateTo}
+                />
+              )}
+
+              {activeSection === 'profile' && profile && (
+                <ProfileView
+                  user={user}
+                  profile={profile}
+                  tasks={tasks}
+                  reminders={reminders}
+                  onUpdateProfile={handleUpdateProfile}
+                  onNavigate={navigateTo}
+                />
+              )}
+
+              {activeSection === 'settings' && profile && (
+                <SettingsView
+                  user={user}
+                  profile={profile}
+                  onUpdateProfile={handleUpdateProfile}
+                  onPermissionSync={() =>
+                    setBrowserPermission(getNotificationCapability().permission)
+                  }
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
@@ -732,15 +1017,21 @@ function FocusAIApp() {
       />
 
       {/* Action Feedback Toast */}
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-40 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.18 }}
+            role="status"
+            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-40 bg-[#140e26] dark:bg-[#f5f3ff] text-white dark:text-[#120b24] border border-violet-500/25 text-xs font-medium px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 text-violet-400 dark:text-violet-600 shrink-0" />
+            <span className="break-words">{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Reminder Create / Edit Modal */}
       <ReminderModal

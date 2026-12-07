@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private authenticated user profile, timezone, theme, and notification preferences.",
+      "description": "Private authenticated user profile, timezone, theme, personal goals, and notification preferences.",
       "type": "object",
       "properties": {
         "userId": {
@@ -24,6 +24,20 @@
           "minLength": 3,
           "maxLength": 254,
           "description": "User email address (PII, strictly owner-only)."
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional user role or focus headline."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional short personal productivity bio."
+        },
+        "dailyGoal": {
+          "type": "number",
+          "description": "Optional daily completed tasks target (1 to 50)."
         },
         "timezone": {
           "type": "string",
@@ -277,12 +291,56 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Persisted AI Personal Assistant conversation message belonging exclusively to a single user.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "actionSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "messageId",
+        "userId",
+        "role",
+        "content",
+        "actionSummary",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile and notification preferences, strictly accessible only by the owner."
+      "description": "Private user profile, personal goals, and notification preferences, strictly accessible only by the owner."
     },
     "/tasks/{taskId}": {
       "schema": { "$ref": "#/entities/Task" },
@@ -291,6 +349,10 @@
     "/reminders/{reminderId}": {
       "schema": { "$ref": "#/entities/Reminder" },
       "description": "User reminders scoped strictly by userId with optional validated link to a task owned by the same user."
+    },
+    "/aiMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Private persisted AI Personal Assistant chat messages scoped strictly by userId."
     }
   }
 }
