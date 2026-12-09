@@ -77,6 +77,7 @@ import {
   isGuestSessionActive,
   loadFocusSessions,
   loadGuestWorkspace,
+  saveFocusSession,
   setGuestSessionActive,
 } from './services/guestStorage';
 import {
@@ -87,7 +88,10 @@ import {
   AiMessageItem,
   AppTheme,
   BrowserPermissionState,
+  FocusModeType,
   FocusSessionItem,
+  FocusTimerControls,
+  FocusTimerSnapshot,
   NavSection,
   NotificationSettings,
   ReminderFormInput,
@@ -99,6 +103,7 @@ import {
   UserProfile,
 } from './types';
 import { detectBrowserTimezone, getEffectiveReminderEpochMs } from './utils/datetime';
+import { playNotificationSound } from './utils/sound';
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -107,7 +112,7 @@ const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof LayoutDashb
   { id: 'reminders', label: 'Reminders', icon: Bell },
   { id: 'focus', label: 'Focus Mode', icon: Timer },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'assistant', label: 'Focus AI', icon: MessageSquare },
+  { id: 'assistant', label: 'Focnex AI', icon: MessageSquare },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 
@@ -118,7 +123,7 @@ const SECTION_LABELS: Record<NavSection, string> = {
   reminders: 'Reminders',
   focus: 'Focus Mode',
   analytics: 'Analytics',
-  assistant: 'Focus AI',
+  assistant: 'Focnex AI',
   profile: 'Profile',
   settings: 'Settings',
 };
@@ -642,7 +647,7 @@ function FocusAIApp() {
       } else {
         await updateTask(taskId, updates);
       }
-      showToast('Task updated by Focus AI.');
+      showToast('Task updated by Focnex AI.');
     },
     [user, commitGuestWorkspace, showToast]
   );
@@ -787,6 +792,193 @@ function FocusAIApp() {
   const focusSessions: FocusSessionItem[] = useMemo(
     () => loadFocusSessions(focusScopeId),
     [focusScopeId, focusSessionsTick]
+  );
+
+  // Shared Focus Mode Timer State (ticks globally and is controllable by Focnex AI & FocusView)
+  const [focusMinutes, setFocusMinutesState] = useState(25);
+  const [shortBreakMinutes, setShortBreakMinutesState] = useState(5);
+  const [longBreakMinutes, setLongBreakMinutesState] = useState(15);
+  const [timerMode, setTimerMode] = useState<FocusModeType>('focus');
+  const [timerSecondsLeft, setTimerSecondsLeft] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [selectedFocusTaskId, setSelectedFocusTaskId] = useState('');
+  const [focusSoundOn, setFocusSoundOn] = useState(true);
+  const [focusCompletionBanner, setFocusCompletionBanner] = useState('');
+
+  const totalTimerSeconds = useMemo(() => {
+    if (timerMode === 'focus') return Math.max(1, focusMinutes) * 60;
+    if (timerMode === 'short_break') return Math.max(1, shortBreakMinutes) * 60;
+    return Math.max(1, longBreakMinutes) * 60;
+  }, [timerMode, focusMinutes, shortBreakMinutes, longBreakMinutes]);
+
+  const selectedFocusTask = useMemo(
+    () => activeTasks.find((t) => t.taskId === selectedFocusTaskId && t.status !== 'completed') || null,
+    [activeTasks, selectedFocusTaskId]
+  );
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const modeLabels: Record<FocusModeType, string> = {
+      focus: 'Deep Focus',
+      short_break: 'Short Break',
+      long_break: 'Long Break',
+    };
+    const timer = window.setInterval(() => {
+      setTimerSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          setTimerRunning(false);
+          const mins = Math.round(totalTimerSeconds / 60);
+          saveFocusSession(focusScopeId, {
+            mode: timerMode,
+            durationMinutes: mins,
+            taskTitle: selectedFocusTask?.title || '',
+            completedAt: new Date().toISOString(),
+          });
+          setFocusSessionsTick((n) => n + 1);
+          const msg = `${modeLabels[timerMode]} complete (${mins}m)${
+            selectedFocusTask ? ` · ${selectedFocusTask.title}` : ''
+          }`;
+          setFocusCompletionBanner(msg);
+          showToast(msg);
+          if (focusSoundOn && effectiveSettings.soundTone !== 'none') {
+            playNotificationSound(effectiveSettings.soundTone);
+          }
+          window.setTimeout(() => setFocusCompletionBanner(''), 5000);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    timerRunning,
+    timerMode,
+    focusScopeId,
+    selectedFocusTask,
+    focusSoundOn,
+    effectiveSettings.soundTone,
+    totalTimerSeconds,
+    showToast,
+  ]);
+
+  const timerState: FocusTimerSnapshot = useMemo(
+    () => ({
+      mode: timerMode,
+      running: timerRunning,
+      secondsLeft: timerSecondsLeft,
+      totalSeconds: totalTimerSeconds,
+      focusMinutes,
+      shortBreakMinutes,
+      longBreakMinutes,
+      selectedTaskId: selectedFocusTaskId,
+      soundOn: focusSoundOn,
+      completionBanner: focusCompletionBanner,
+    }),
+    [
+      timerMode,
+      timerRunning,
+      timerSecondsLeft,
+      totalTimerSeconds,
+      focusMinutes,
+      shortBreakMinutes,
+      longBreakMinutes,
+      selectedFocusTaskId,
+      focusSoundOn,
+      focusCompletionBanner,
+    ]
+  );
+
+  const timerControls: FocusTimerControls = useMemo(
+    () => ({
+      startTimer: (options) => {
+        const nextMode = options?.mode || timerMode;
+        const defaultMins =
+          nextMode === 'focus'
+            ? focusMinutes
+            : nextMode === 'short_break'
+            ? shortBreakMinutes
+            : longBreakMinutes;
+        const customMins =
+          options?.minutes !== undefined
+            ? Math.max(1, Math.min(120, Math.round(options.minutes)))
+            : undefined;
+        const effectiveMins = customMins ?? defaultMins;
+
+        if (customMins !== undefined) {
+          if (nextMode === 'focus') setFocusMinutesState(customMins);
+          else if (nextMode === 'short_break') setShortBreakMinutesState(Math.min(30, customMins));
+          else setLongBreakMinutesState(Math.min(60, Math.max(5, customMins)));
+        }
+
+        const modeChanged = nextMode !== timerMode;
+        setTimerMode(nextMode);
+        if (customMins !== undefined || modeChanged || timerSecondsLeft <= 0) {
+          setTimerSecondsLeft(effectiveMins * 60);
+        }
+        setTimerRunning(true);
+        return { mode: nextMode, minutes: effectiveMins };
+      },
+      pauseTimer: () => {
+        setTimerRunning(false);
+      },
+      toggleTimer: () => {
+        if (timerSecondsLeft === 0) {
+          setTimerSecondsLeft(totalTimerSeconds);
+        }
+        setTimerRunning((v) => !v);
+      },
+      resetTimer: (minutes) => {
+        setTimerRunning(false);
+        if (minutes !== undefined) {
+          const clamped = Math.max(1, Math.min(120, Math.round(minutes)));
+          if (timerMode === 'focus') setFocusMinutesState(clamped);
+          else if (timerMode === 'short_break') setShortBreakMinutesState(Math.min(30, clamped));
+          else setLongBreakMinutesState(Math.min(60, Math.max(5, clamped)));
+          setTimerSecondsLeft(clamped * 60);
+        } else {
+          setTimerSecondsLeft(totalTimerSeconds);
+        }
+      },
+      switchMode: (nextMode) => {
+        setTimerRunning(false);
+        setTimerMode(nextMode);
+        const mins =
+          nextMode === 'focus'
+            ? focusMinutes
+            : nextMode === 'short_break'
+            ? shortBreakMinutes
+            : longBreakMinutes;
+        setTimerSecondsLeft(Math.max(1, mins) * 60);
+      },
+      setFocusMinutes: (val) => {
+        const clamped = Math.max(1, Math.min(120, Math.round(val) || 25));
+        setFocusMinutesState(clamped);
+        if (timerMode === 'focus' && !timerRunning) setTimerSecondsLeft(clamped * 60);
+      },
+      setShortBreakMinutes: (val) => {
+        const clamped = Math.max(1, Math.min(30, Math.round(val) || 5));
+        setShortBreakMinutesState(clamped);
+        if (timerMode === 'short_break' && !timerRunning) setTimerSecondsLeft(clamped * 60);
+      },
+      setLongBreakMinutes: (val) => {
+        const clamped = Math.max(5, Math.min(60, Math.round(val) || 15));
+        setLongBreakMinutesState(clamped);
+        if (timerMode === 'long_break' && !timerRunning) setTimerSecondsLeft(clamped * 60);
+      },
+      setSelectedTaskId: setSelectedFocusTaskId,
+      setSoundOn: setFocusSoundOn,
+    }),
+    [
+      timerMode,
+      timerRunning,
+      timerSecondsLeft,
+      totalTimerSeconds,
+      focusMinutes,
+      shortBreakMinutes,
+      longBreakMinutes,
+    ]
   );
 
   // Lock background scroll while mobile navigation drawer is open
@@ -1329,11 +1521,11 @@ function FocusAIApp() {
 
               {activeSection === 'focus' && (
                 <FocusView
-                  scopeId={focusScopeId}
                   tasks={activeTasks}
-                  soundTone={effectiveSettings.soundTone}
+                  sessions={focusSessions}
+                  timerState={timerState}
+                  timerControls={timerControls}
                   onCompleteTask={(t) => handleUpdateTaskStatus(t, 'completed')}
-                  onSessionSaved={() => setFocusSessionsTick((n) => n + 1)}
                 />
               )}
 
@@ -1356,7 +1548,11 @@ function FocusAIApp() {
                   userName={effectiveDisplayName}
                   roleTitle={activeProfile?.roleTitle}
                   dailyGoal={activeProfile?.dailyGoal}
+                  focusNote={activeProfile?.bio || ''}
                   timezone={effectiveTimezone}
+                  browserPermission={browserPermission}
+                  timerState={timerState}
+                  timerControls={timerControls}
                   onSaveMessage={handleSaveAiMessage}
                   onClearMessages={handleClearAiMessages}
                   onCreateTask={async (input) => handleSaveTask(input)}
@@ -1364,6 +1560,9 @@ function FocusAIApp() {
                   onCompleteTask={(t) => handleUpdateTaskStatus(t, 'completed')}
                   onDeleteTask={handleDeleteTask}
                   onCreateReminder={async (input) => handleSaveReminder(input)}
+                  onCompleteReminder={handleCompleteReminder}
+                  onSnoozeReminder={handleSnoozeReminder}
+                  onUpdateFocusNote={async (bio) => handleUpdateProfile({ bio })}
                   onNavigate={navigateTo}
                 />
               )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
   CheckCircle2,
@@ -10,20 +10,22 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { loadFocusSessions, saveFocusSession } from '../services/guestStorage';
-import { FocusSessionItem, SoundTone, TaskItem } from '../types';
-import { playNotificationSound } from '../utils/sound';
+import {
+  FocusModeType,
+  FocusSessionItem,
+  FocusTimerControls,
+  FocusTimerSnapshot,
+  TaskItem,
+} from '../types';
 import { EditorialImage } from './EditorialImage';
 
 interface FocusViewProps {
-  scopeId: string;
   tasks: TaskItem[];
-  soundTone: SoundTone;
+  sessions: FocusSessionItem[];
+  timerState: FocusTimerSnapshot;
+  timerControls: FocusTimerControls;
   onCompleteTask: (task: TaskItem) => Promise<void>;
-  onSessionSaved?: () => void;
 }
-
-type FocusModeType = 'focus' | 'short_break' | 'long_break';
 
 const MODE_LABELS: Record<FocusModeType, string> = {
   focus: 'Deep Focus',
@@ -32,27 +34,24 @@ const MODE_LABELS: Record<FocusModeType, string> = {
 };
 
 export function FocusView({
-  scopeId,
   tasks,
-  soundTone,
+  sessions,
+  timerState,
+  timerControls,
   onCompleteTask,
-  onSessionSaved,
 }: FocusViewProps) {
-  const [focusMinutes, setFocusMinutes] = useState(25);
-  const [shortBreakMinutes, setShortBreakMinutes] = useState(5);
-  const [longBreakMinutes, setLongBreakMinutes] = useState(15);
-
-  const [mode, setMode] = useState<FocusModeType>('focus');
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState('');
-  const [soundOn, setSoundOn] = useState(true);
-  const [sessions, setSessions] = useState<FocusSessionItem[]>(() => loadFocusSessions(scopeId));
-  const [completionBanner, setCompletionBanner] = useState('');
-
-  useEffect(() => {
-    setSessions(loadFocusSessions(scopeId));
-  }, [scopeId]);
+  const {
+    mode,
+    running,
+    secondsLeft,
+    totalSeconds: totalSecondsForMode,
+    focusMinutes,
+    shortBreakMinutes,
+    longBreakMinutes,
+    selectedTaskId,
+    soundOn,
+    completionBanner,
+  } = timerState;
 
   const activeTasks = useMemo(
     () => tasks.filter((t) => t.status !== 'completed'),
@@ -63,58 +62,6 @@ export function FocusView({
     () => activeTasks.find((t) => t.taskId === selectedTaskId) || null,
     [activeTasks, selectedTaskId]
   );
-
-  const totalSecondsForMode = useMemo(() => {
-    if (mode === 'focus') return Math.max(1, focusMinutes) * 60;
-    if (mode === 'short_break') return Math.max(1, shortBreakMinutes) * 60;
-    return Math.max(1, longBreakMinutes) * 60;
-  }, [mode, focusMinutes, shortBreakMinutes, longBreakMinutes]);
-
-  const switchMode = (nextMode: FocusModeType) => {
-    setRunning(false);
-    setMode(nextMode);
-    const mins =
-      nextMode === 'focus'
-        ? focusMinutes
-        : nextMode === 'short_break'
-        ? shortBreakMinutes
-        : longBreakMinutes;
-    setSecondsLeft(Math.max(1, mins) * 60);
-  };
-
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          setRunning(false);
-          const mins = Math.round(totalSecondsForMode / 60);
-          const nextSessions = saveFocusSession(scopeId, {
-            mode,
-            durationMinutes: mins,
-            taskTitle: selectedTask?.title || '',
-            completedAt: new Date().toISOString(),
-          });
-          setSessions(nextSessions);
-          onSessionSaved?.();
-          setCompletionBanner(
-            `${MODE_LABELS[mode]} complete (${mins}m)${
-              selectedTask ? ` · ${selectedTask.title}` : ''
-            }`
-          );
-          if (soundOn && soundTone !== 'none') {
-            playNotificationSound(soundTone);
-          }
-          window.setTimeout(() => setCompletionBanner(''), 5000);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [running, mode, scopeId, selectedTask, soundOn, soundTone, totalSecondsForMode, onSessionSaved]);
 
   const progress = Math.min(
     1,
@@ -188,7 +135,7 @@ export function FocusView({
               <button
                 key={m}
                 type="button"
-                onClick={() => switchMode(m)}
+                onClick={() => timerControls.switchMode(m)}
                 className={`min-h-[38px] px-2 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   mode === m
                     ? 'bg-[#FFFEFA] dark:bg-[#1D2330] text-[#252821] dark:text-[#F5F1E8] shadow-xs border border-[#E4DED3]/80 dark:border-[#303541]'
@@ -255,10 +202,7 @@ export function FocusView({
           <div className="flex items-center justify-center gap-3 w-full">
             <button
               type="button"
-              onClick={() => {
-                setRunning(false);
-                setSecondsLeft(totalSecondsForMode);
-              }}
+              onClick={() => timerControls.resetTimer()}
               aria-label="Reset timer"
               title="Reset timer"
               className="min-h-[44px] min-w-[44px] flex items-center justify-center btn-editorial-secondary rounded-xl"
@@ -269,10 +213,7 @@ export function FocusView({
             <motion.button
               whileTap={{ scale: 0.97 }}
               type="button"
-              onClick={() => {
-                if (secondsLeft === 0) setSecondsLeft(totalSecondsForMode);
-                setRunning((v) => !v);
-              }}
+              onClick={() => timerControls.toggleTimer()}
               className="min-h-[48px] px-8 inline-flex items-center justify-center gap-2 text-sm font-semibold btn-editorial-primary rounded-xl whitespace-nowrap"
             >
               {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -285,7 +226,7 @@ export function FocusView({
 
             <button
               type="button"
-              onClick={() => setSoundOn((v) => !v)}
+              onClick={() => timerControls.setSoundOn(!soundOn)}
               aria-label={soundOn ? 'Mute completion chime' : 'Enable completion chime'}
               title={soundOn ? 'Sound enabled' : 'Sound muted'}
               className="min-h-[44px] min-w-[44px] flex items-center justify-center btn-editorial-secondary rounded-xl"
@@ -309,11 +250,7 @@ export function FocusView({
                 min={1}
                 max={120}
                 value={focusMinutes}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(120, Number(e.target.value) || 25));
-                  setFocusMinutes(val);
-                  if (mode === 'focus' && !running) setSecondsLeft(val * 60);
-                }}
+                onChange={(e) => timerControls.setFocusMinutes(Number(e.target.value) || 25)}
                 className="w-full min-h-[40px] px-3 py-1.5 text-sm tabular-nums bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-lg focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
               />
             </div>
@@ -331,11 +268,7 @@ export function FocusView({
                 min={1}
                 max={30}
                 value={shortBreakMinutes}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(30, Number(e.target.value) || 5));
-                  setShortBreakMinutes(val);
-                  if (mode === 'short_break' && !running) setSecondsLeft(val * 60);
-                }}
+                onChange={(e) => timerControls.setShortBreakMinutes(Number(e.target.value) || 5)}
                 className="w-full min-h-[40px] px-3 py-1.5 text-sm tabular-nums bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-lg focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
               />
             </div>
@@ -353,11 +286,7 @@ export function FocusView({
                 min={5}
                 max={60}
                 value={longBreakMinutes}
-                onChange={(e) => {
-                  const val = Math.max(5, Math.min(60, Number(e.target.value) || 15));
-                  setLongBreakMinutes(val);
-                  if (mode === 'long_break' && !running) setSecondsLeft(val * 60);
-                }}
+                onChange={(e) => timerControls.setLongBreakMinutes(Number(e.target.value) || 15)}
                 className="w-full min-h-[40px] px-3 py-1.5 text-sm tabular-nums bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-lg focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
               />
             </div>
@@ -399,7 +328,7 @@ export function FocusView({
             <select
               id="focus-task-select"
               value={selectedTaskId}
-              onChange={(e) => setSelectedTaskId(e.target.value)}
+              onChange={(e) => timerControls.setSelectedTaskId(e.target.value)}
               className="w-full min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
             >
               <option value="">Open focus session (no linked task)</option>
@@ -419,7 +348,7 @@ export function FocusView({
                   type="button"
                   onClick={() => {
                     void onCompleteTask(selectedTask);
-                    setSelectedTaskId('');
+                    timerControls.setSelectedTaskId('');
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#252821] dark:text-[#F5F1E8] bg-[#829080]/20 dark:bg-[#C6A66B]/18 hover:bg-[#829080]/30 dark:hover:bg-[#C6A66B]/28 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >

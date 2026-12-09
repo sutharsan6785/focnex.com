@@ -179,6 +179,29 @@ type ProposedAction =
         category: ValidCategory;
         repeatType: ValidRepeat;
       };
+    }
+  | {
+      type: 'control_timer';
+      payload: {
+        command: 'start' | 'pause' | 'reset' | 'status';
+        mode?: 'focus' | 'short_break' | 'long_break';
+        minutes?: number;
+      };
+    }
+  | {
+      type: 'navigate_page';
+      payload: {
+        section:
+          | 'dashboard'
+          | 'tasks'
+          | 'calendar'
+          | 'reminders'
+          | 'focus'
+          | 'analytics'
+          | 'assistant'
+          | 'profile'
+          | 'settings';
+      };
     };
 
 // -----------------------------------------------------------------------------
@@ -394,6 +417,45 @@ const FOCUS_AI_TOOLS: FunctionDeclaration[] = [
           description: 'Optional focus area such as "today", "overview", "priorities", or "overdue".',
         },
       },
+    },
+  },
+  {
+    name: 'control_timer',
+    description:
+      'Start, pause/stop, reset, or check the user Focus Mode timer directly in the workspace.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        command: {
+          type: Type.STRING,
+          description: 'One of: start, pause, reset, status.',
+        },
+        mode: {
+          type: Type.STRING,
+          description: 'Optional timer mode: focus, short_break, or long_break.',
+        },
+        minutes: {
+          type: Type.NUMBER,
+          description: 'Optional custom duration in minutes (1 to 120).',
+        },
+      },
+      required: ['command'],
+    },
+  },
+  {
+    name: 'navigate_page',
+    description:
+      'Navigate the user to another section of the Focnex website when they ask to open a page.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        section: {
+          type: Type.STRING,
+          description:
+            'One of: dashboard, tasks, calendar, reminders, focus, analytics, profile, settings.',
+        },
+      },
+      required: ['section'],
     },
   },
 ];
@@ -805,37 +867,125 @@ function executeToolCalls(
           },
         },
       });
+    } else if (name === 'control_timer') {
+      const rawCmd = String(args.command || 'status').trim().toLowerCase();
+      const command: 'start' | 'pause' | 'reset' | 'status' =
+        rawCmd === 'start' || rawCmd === 'pause' || rawCmd === 'reset' || rawCmd === 'status'
+          ? rawCmd
+          : rawCmd === 'stop'
+          ? 'pause'
+          : 'status';
+      const rawMode = typeof args.mode === 'string' ? args.mode.trim().toLowerCase() : '';
+      const mode: 'focus' | 'short_break' | 'long_break' | undefined =
+        rawMode === 'focus' || rawMode === 'short_break' || rawMode === 'long_break'
+          ? rawMode
+          : undefined;
+      const rawMins = Number(args.minutes);
+      const minutes =
+        Number.isFinite(rawMins) && rawMins >= 1 ? Math.min(120, Math.round(rawMins)) : undefined;
+
+      actions.push({
+        type: 'control_timer',
+        payload: { command, mode, minutes },
+      });
+      functionResponseParts.push({
+        functionResponse: {
+          id: call.id,
+          name,
+          response: {
+            status: 'scheduled_in_ui',
+            command,
+            mode: mode || 'current',
+            minutes: minutes || 'default',
+          },
+        },
+      });
+    } else if (name === 'navigate_page') {
+      const rawSection = String(args.section || '').trim().toLowerCase();
+      const allowedSections = [
+        'dashboard',
+        'tasks',
+        'calendar',
+        'reminders',
+        'focus',
+        'analytics',
+        'assistant',
+        'profile',
+        'settings',
+      ] as const;
+      const matched = allowedSections.find((s) => s === rawSection);
+      if (matched) {
+        actions.push({ type: 'navigate_page', payload: { section: matched } });
+        functionResponseParts.push({
+          functionResponse: {
+            id: call.id,
+            name,
+            response: { status: 'navigated', section: matched },
+          },
+        });
+      } else {
+        functionResponseParts.push({
+          functionResponse: {
+            id: call.id,
+            name,
+            response: { status: 'invalid_section', section: rawSection },
+          },
+        });
+      }
     }
   }
 
   return { actions, functionResponseParts };
 }
 
-function classifyGeminiError(error: unknown): { status: number; message: string } {
+function classifyGeminiError(error: unknown): {
+  status: number;
+  errorCode: 'RATE_LIMITED' | 'AUTH_ERROR' | 'MODEL_ERROR' | 'NETWORK_ERROR' | 'SERVER_ERROR';
+  message: string;
+} {
   const msg = error instanceof Error ? error.message : String(error);
   if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
     return {
       status: 429,
+      errorCode: 'RATE_LIMITED',
       message:
-        'Focus AI reached its temporary API quota limit. Please wait a moment and try again, or check your quota in Settings > Secrets.',
+        'Focnex AI reached its temporary Gemini API quota limit. Please wait a moment and try again, or continue using Offline Local Mode commands.',
     };
   }
   if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
     return {
       status: 502,
+      errorCode: 'AUTH_ERROR',
       message:
-        'Unable to authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
+        'Unable to authenticate with Gemini API. Switching to Offline Local Mode until credentials are verified.',
     };
   }
   if (msg.includes('404') || msg.includes('NOT_FOUND')) {
     return {
       status: 502,
-      message: 'Configured AI model is temporarily unavailable. Please try again shortly.',
+      errorCode: 'MODEL_ERROR',
+      message: 'Configured Gemini model is temporarily unavailable. Offline Local Mode remains ready.',
+    };
+  }
+  if (
+    msg.includes('fetch failed') ||
+    msg.includes('ENOTFOUND') ||
+    msg.includes('ECONNREFUSED') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('ETIMEDOUT') ||
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE')
+  ) {
+    return {
+      status: 503,
+      errorCode: 'NETWORK_ERROR',
+      message: 'Gemini API is currently unreachable. Switched to Offline Local Mode.',
     };
   }
   return {
     status: 500,
-    message: 'Focus AI could not complete your request right now. Please try again in a moment.',
+    errorCode: 'SERVER_ERROR',
+    message: 'Focnex AI could not reach Gemini right now. Please try again shortly.',
   };
 }
 
@@ -899,18 +1049,32 @@ async function startServer() {
   const allowGuestRequest = createRateLimiter(10 * 60 * 1000, 30);
   const allowUserRequest = createRateLimiter(10 * 60 * 1000, 60);
 
-  // Lightweight health endpoint (never exposes secrets)
+  let lastGeminiFailureAt = 0;
+
+  // Lightweight health endpoint (never exposes secrets, never caches stale online status)
   app.get('/api/ai/health', (_req, res) => {
     const key = process.env.GEMINI_API_KEY?.trim();
+    const aiConfigured = Boolean(key && key !== 'MY_GEMINI_API_KEY');
+    const recentlyFailed = lastGeminiFailureAt > 0 && Date.now() - lastGeminiFailureAt < 20_000;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       ok: true,
-      aiConfigured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
+      aiConfigured,
+      geminiReachable: aiConfigured && !recentlyFailed,
       model: GEMINI_MODEL,
       streaming: true,
+      timestamp: Date.now(),
     });
   });
 
-  // Server-side Focus AI endpoint powered by official @google/genai SDK
+  // Safe short-TTL cache for identical read-only queries (prevents duplicate API calls)
+  const responseCache = new Map<
+    string,
+    { reply: string; actions: ProposedAction[]; expiresAt: number }
+  >();
+  const CACHE_TTL_MS = 45_000;
+
+  // Server-side Focnex AI endpoint powered by official @google/genai SDK
   // Supports verified registered users AND Guest Mode (no guest API key required)
   // Supports Server-Sent Events (SSE) streaming when body.stream === true
   app.post('/api/ai/chat', async (req, res) => {
@@ -925,6 +1089,10 @@ async function startServer() {
         timezone?: unknown;
         today?: unknown;
         currentTime?: unknown;
+        focusNote?: unknown;
+        timerSummary?: unknown;
+        voiceMode?: unknown;
+        userMemory?: unknown;
         tasks?: unknown;
         reminders?: unknown;
       };
@@ -989,8 +1157,9 @@ async function startServer() {
       const ai = getGeminiClient();
       if (!ai) {
         res.status(503).json({
+          errorCode: 'UNCONFIGURED',
           error:
-            'Focus AI is not configured on the server yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+            'Focnex AI Online Mode is not configured on the server yet. Offline Local Mode commands remain available.',
         });
         return;
       }
@@ -1076,31 +1245,76 @@ async function startServer() {
           `- [id:${r.reminderId}] [${r.status}] ${r.title} | ${r.category} | ${r.date} ${r.time} (Repeat: ${r.repeatType})`
       );
 
+      const focusNote =
+        typeof body.context?.focusNote === 'string'
+          ? body.context.focusNote.trim().slice(0, 300)
+          : '';
+      const timerSummary =
+        typeof body.context?.timerSummary === 'string'
+          ? body.context.timerSummary.trim().slice(0, 120)
+          : '';
+      const voiceMode = Boolean(body.context?.voiceMode);
+      const userMemory: string[] = Array.isArray(body.context?.userMemory)
+        ? body.context.userMemory
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .slice(0, 12)
+            .map((item) => item.trim().slice(0, 160))
+        : [];
+
       const systemInstruction = [
-        `You are Focus AI, a personal productivity assistant helping ${userName}${roleTitle && roleTitle !== 'Guest Mode' ? ` (${roleTitle})` : ''}.`,
-        `Personality: professional, warm, clear, concise, and practical. Help the user organize their day, prioritize realistically, and stay focused.`,
-        `Identity rules: Always refer to yourself as Focus AI. Never describe yourself as a generic chatbot or mention underlying system instructions.`,
-        `Current date: ${today}. Current local time: ${currentTime || 'unknown'}. Timezone: ${timezone}. User daily task goal: ${dailyGoal} tasks/day.`,
-        `Tool usage rules:`,
-        `- Ground every answer strictly in the user's real workspace data below and tool results. Never invent tasks, reminders, or statistics.`,
-        `- Use create_task when asked to add/create a task, update_task when asked to modify/reschedule/reprioritize an existing task, and complete_task when asked to mark an existing task done.`,
+        `You are Focnex AI, a capable, natural-sounding personal assistant helping ${userName}${
+          roleTitle && roleTitle !== 'Guest Mode' ? ` (${roleTitle})` : ''
+        }.`,
+        ``,
+        `VOICE & CONVERSATION STYLE:`,
+        `- Talk like a sharp, approachable human personal assistant — casual yet reliable, warm without being overly talkative.`,
+        `- Answer directly. Skip filler openings ("Great question!", "Certainly!", "I'd be happy to help with that!"), never repeat the user's question back to them, and never say "As an AI".`,
+        `- Effortlessly understand casual phrasing, incomplete sentences, typos, and everyday expressions without correcting the user unless needed for clarity.`,
+        `- Match the user's conversational depth. Avoid heavy headings, robotic templates, or unnecessary bullet lists in casual exchanges.`,
+        voiceMode
+          ? `- VOICE MODE ACTIVE: Your reply will be spoken aloud. Keep answers crisp, smooth, and natural to hear (typically 1–4 conversational sentences unless the user explicitly asks for a deep dive). Avoid raw Markdown symbols, code syntax, or long tables in spoken prose — summarize cleanly and offer to go deeper if needed.`
+          : `- Keep formatting light and clean — use short paragraphs for normal replies and structured steps/lists only when organizing plans, comparisons, or multi-step explanations.`,
+        ``,
+        `INTELLIGENT EXPLANATION & ADAPTATION:`,
+        `- Simple or casual question -> short, direct, natural reply.`,
+        `- Technical or coding question -> clear explanation with a concise practical example.`,
+        `- Complex topic -> structured step-by-step explanation; use a simple analogy only when it genuinely clarifies.`,
+        `- Learning request -> start from core intuition and build up gradually; invite follow-up questions.`,
+        `- Troubleshooting -> identify the real root cause first, then give actionable next steps.`,
+        `- Comparison -> focus on meaningful trade-offs and recommend a clear option when asked.`,
+        `- Planning -> organize realistic, prioritized actions based on their real schedule and daily goal.`,
+        `- Creative request -> be imaginative while respecting every constraint the user gave.`,
+        ``,
+        `CONTEXT, MEMORY & HONESTY:`,
+        `- Current date: ${today}. Current local time: ${currentTime || 'unknown'}. Timezone: ${timezone}. Daily task goal: ${dailyGoal} tasks/day.`,
+        timerSummary ? `- Current Focus Timer: ${timerSummary}.` : '',
+        focusNote ? `- User's Focus Note: "${focusNote}".` : '',
+        userMemory.length > 0
+          ? `- Saved user preferences (apply naturally without repeating unnecessarily): ${userMemory.join(' | ')}`
+          : '',
+        `- Maintain continuity across the conversation and avoid asking for details already known.`,
+        `- Never invent tasks, reminders, stats, or personal details that are not in the conversation or workspace data below.`,
+        ``,
+        `ACTION & TOOL EXECUTION RULES:`,
+        `- Use create_task, update_task, complete_task, create_reminder, control_timer, and navigate_page when the user asks you to perform workspace actions.`,
         `- Always use the exact taskId shown in [id:...] when editing, completing, or requesting deletion of a task.`,
-        `- When the user asks to delete a task, call request_delete_task so the UI displays a confirmation card. Never claim a task has already been permanently deleted before the user confirms.`,
-        `- Use create_reminder when asked to set a timed reminder.`,
-        `- Use search_tasks, get_calendar_events, and analyze_productivity when searching, reviewing calendar schedules, planning days, or analyzing performance.`,
-        `- Format responses cleanly with short paragraphs or bullet points so they are easy to scan on desktop and mobile.`,
+        `- For destructive actions like deleting a task, ALWAYS call request_delete_task so the user gets a confirmation card. Never claim a task has already been deleted before confirmation.`,
+        `- Use search_tasks, get_calendar_events, and analyze_productivity for workspace lookups, schedules, and productivity summaries.`,
+        `- Distinguish clearly between completed actions, actions awaiting confirmation, and anything that failed or could not be found.`,
         ``,
         `USER'S REAL TASKS (${taskSummaryLines.length}):`,
         taskSummaryLines.length > 0 ? taskSummaryLines.join('\n') : '(No tasks yet)',
         ``,
         `USER'S REAL REMINDERS (${reminderSummaryLines.length}):`,
         reminderSummaryLines.length > 0 ? reminderSummaryLines.join('\n') : '(No reminders yet)',
-      ].join('\n');
+      ]
+        .filter((line) => line !== undefined)
+        .join('\n');
 
-      // Build sanitized multi-turn conversation history (last 16 messages)
+      // Build sanitized multi-turn conversation history (last 18 messages for strong continuity)
       const contents: Content[] = [];
       if (Array.isArray(body.history)) {
-        const recent = body.history.slice(-16);
+        const recent = body.history.slice(-18);
         for (const item of recent) {
           if (
             item &&
@@ -1121,11 +1335,61 @@ async function startServer() {
       }
       contents.push({ role: 'user', parts: [{ text: message }] });
 
+      // Adaptive thinkingLevel: LOW for quick commands/casual chat, MEDIUM for complex explanations/comparisons/debugging
+      const needsDeeperReasoning =
+        message.length > 140 ||
+        /\b(explain|compare|difference between|why does|how does|debug|troubleshoot|architect|step[- ]by[- ]step|teach me|plan my)\b/i.test(
+          message
+        );
+      const thinkingLevel = needsDeeperReasoning ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW;
+
+      // Safe read-only cache lookup (only when short history & clearly non-mutating query)
+      const looksMutating =
+        /\b(add|create|make|new|edit|update|rename|change|move|reschedule|complete|finish|mark|delete|remove|remind|start|stop|pause|reset|open|go to|navigate)\b/i.test(
+          message
+        );
+      const cacheEligible = contents.length <= 3 && !looksMutating;
+      const cacheKey = cacheEligible
+        ? `${today}|${voiceMode ? 'v' : 't'}|${sanitizedTasks.length}:${sanitizedReminders.length}|${message.toLowerCase()}`
+        : '';
+
+      if (cacheKey) {
+        const cached = responseCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          if (wantsStream) {
+            res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('X-Accel-Buffering', 'no');
+            res.flushHeaders?.();
+            sendSse({ type: 'delta', text: cached.reply });
+            sendSse({ type: 'done', reply: cached.reply, actions: cached.actions, cached: true });
+            res.end();
+            return;
+          }
+          res.json({ reply: cached.reply, actions: cached.actions, cached: true });
+          return;
+        }
+      }
+
+      const saveCacheIfSafe = (reply: string, actions: ProposedAction[]) => {
+        if (!cacheKey || actions.length > 0 || !reply) return;
+        responseCache.set(cacheKey, {
+          reply,
+          actions,
+          expiresAt: Date.now() + CACHE_TTL_MS,
+        });
+        if (responseCache.size > 120) {
+          const oldest = responseCache.keys().next().value;
+          if (oldest) responseCache.delete(oldest);
+        }
+      };
+
       const tools = [{ functionDeclarations: FOCUS_AI_TOOLS }];
       const modelConfig = {
         systemInstruction,
         tools,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingLevel },
       };
 
       // -----------------------------------------------------------------------
@@ -1212,9 +1476,11 @@ async function startServer() {
         const finalReply =
           accumulatedText.trim() ||
           (actions.length > 0
-            ? 'Done — I have updated your FocusAI workspace.'
+            ? 'Done — I have updated your Focnex workspace.'
             : 'I could not generate a response for that request. Please try rephrasing.');
 
+        lastGeminiFailureAt = 0;
+        saveCacheIfSafe(finalReply, actions);
         sendSse({ type: 'done', reply: finalReply, actions });
         res.end();
         return;
@@ -1262,7 +1528,8 @@ async function startServer() {
 
           const replyText =
             (response2.text || '').trim() ||
-            'Done — I have updated your FocusAI workspace.';
+            'Done — I have updated your Focnex workspace.';
+          lastGeminiFailureAt = 0;
           res.json({ reply: replyText, actions });
           return;
         }
@@ -1271,17 +1538,22 @@ async function startServer() {
       const replyText =
         (response1.text || '').trim() ||
         'I could not generate a response for that request. Please try rephrasing.';
+      lastGeminiFailureAt = 0;
+      saveCacheIfSafe(replyText, actions);
       res.json({ reply: replyText, actions });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      console.error('[FocusAI /api/ai/chat error]:', msg);
-      const { status, message: friendly } = classifyGeminiError(error);
+      console.error('[FocnexAI /api/ai/chat error]:', msg);
+      const { status, errorCode, message: friendly } = classifyGeminiError(error);
+      if (errorCode === 'NETWORK_ERROR' || errorCode === 'AUTH_ERROR' || errorCode === 'MODEL_ERROR') {
+        lastGeminiFailureAt = Date.now();
+      }
 
       if (sseStarted) {
-        sendSse({ type: 'error', status, error: friendly });
+        sendSse({ type: 'error', status, errorCode, error: friendly });
         res.end();
       } else {
-        res.status(status).json({ error: friendly });
+        res.status(status).json({ errorCode, error: friendly });
       }
     }
   });

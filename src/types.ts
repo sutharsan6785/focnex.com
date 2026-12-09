@@ -149,6 +149,39 @@ export interface AiMessageItem {
   createdAt?: Timestamp;
 }
 
+export type AiConnectionMode = 'ONLINE' | 'OFFLINE' | 'CONNECTING';
+
+export type FocusModeType = 'focus' | 'short_break' | 'long_break';
+
+export interface FocusTimerSnapshot {
+  mode: FocusModeType;
+  running: boolean;
+  secondsLeft: number;
+  totalSeconds: number;
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  selectedTaskId: string;
+  soundOn: boolean;
+  completionBanner: string;
+}
+
+export interface FocusTimerControls {
+  startTimer: (options?: { minutes?: number; mode?: FocusModeType }) => {
+    mode: FocusModeType;
+    minutes: number;
+  };
+  pauseTimer: () => void;
+  toggleTimer: () => void;
+  resetTimer: (minutes?: number) => void;
+  switchMode: (mode: FocusModeType) => void;
+  setFocusMinutes: (minutes: number) => void;
+  setShortBreakMinutes: (minutes: number) => void;
+  setLongBreakMinutes: (minutes: number) => void;
+  setSelectedTaskId: (taskId: string) => void;
+  setSoundOn: (enabled: boolean) => void;
+}
+
 export type AiProposedAction =
   | {
       type: 'create_task';
@@ -204,6 +237,20 @@ export type AiProposedAction =
         time: string;
         category: Category;
         repeatType: RepeatType;
+      };
+    }
+  | {
+      type: 'control_timer';
+      payload: {
+        command: 'start' | 'pause' | 'reset' | 'status';
+        mode?: FocusModeType;
+        minutes?: number;
+      };
+    }
+  | {
+      type: 'navigate_page';
+      payload: {
+        section: NavSection;
       };
     };
 
