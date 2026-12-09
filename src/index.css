@@ -3,29 +3,41 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-editorial: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --font-ui: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --canvas-bg: #f6f5fa;
-    --surface-bg: rgba(255, 255, 255, 0.88);
-    --surface-border: rgba(109, 40, 217, 0.1);
-    --accent-primary: #7c3aed;
-    --accent-lavender: #a78bfa;
+    /* Light Theme — Warm Linen & Editorial Stone */
+    --bg-canvas: #F5F2EC;
+    --bg-subtle: #ECE8DF;
+    --bg-surface: #FFFEFA;
+    --text-primary: #252821;
+    --text-secondary: #77786F;
+    --accent: #9B8054;
+    --accent-hover: #856C44;
+    --accent-secondary: #829080;
+    --border-subtle: #E4DED3;
   }
 
   .dark {
-    --canvas-bg: #070510;
-    --surface-bg: rgba(16, 12, 30, 0.72);
-    --surface-border: rgba(196, 181, 253, 0.1);
-    --accent-primary: #8b5cf6;
-    --accent-lavender: #c4b5fd;
+    /* Dark Theme — Deep Midnight Slate & Brushed Champagne Gold */
+    --bg-canvas: #10131A;
+    --bg-subtle: #171B24;
+    --bg-surface: #1D2330;
+    --text-primary: #F5F1E8;
+    --text-secondary: #A7A9B1;
+    --accent: #C6A66B;
+    --accent-hover: #D5B982;
+    --accent-secondary: #7189A8;
+    --border-subtle: #303541;
   }
 
   html,
   body {
     max-width: 100%;
     overflow-x: clip;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -35,17 +47,35 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  button,
+  nav,
+  label,
   h1,
   h2,
   h3,
-  h4,
+  h4 {
+    font-family: var(--font-ui);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
+    text-wrap: balance;
+  }
+
   .font-display {
-    font-family: var(--font-display);
+    font-family: var(--font-ui);
     text-wrap: balance;
   }
 
   .font-mono-tabular {
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-variant-numeric: tabular-nums;
   }
 
@@ -63,77 +93,67 @@
   }
 }
 
-/* Dark Purple Futuristic Luxury ambient canvas */
-.luxury-canvas {
-  background-color: #f6f5fa;
-  background-image:
-    radial-gradient(ellipse 75% 45% at 50% -12%, rgba(139, 92, 246, 0.08), transparent 70%),
-    radial-gradient(ellipse 40% 35% at 92% 8%, rgba(167, 139, 250, 0.06), transparent 65%);
+/* Primary Editorial Canvas */
+.editorial-canvas {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
-.dark .luxury-canvas {
-  background-color: #070510;
-  background-image:
-    radial-gradient(ellipse 72% 48% at 50% -14%, rgba(124, 58, 237, 0.18), transparent 70%),
-    radial-gradient(ellipse 42% 38% at 90% 10%, rgba(167, 139, 250, 0.08), transparent 68%);
+/* Structural Surfaces — Single-elevation restraint */
+.editorial-surface {
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
 }
 
-/* Frosted obsidian-violet glass surface (light & dark balanced) */
-.glass-surface {
-  background-color: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-color: rgba(124, 58, 237, 0.1);
+.editorial-subtle {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
 }
 
-.dark .glass-surface {
-  background-color: rgba(17, 13, 32, 0.72);
-  border-color: rgba(196, 181, 253, 0.1);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
-    0 12px 32px -18px rgba(0, 0, 0, 0.65);
+/* Refined Primary Action Button (restrained obsidian in light, brushed gold in dark) */
+.btn-editorial-primary {
+  background-color: #252821;
+  color: #FFFEFA;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease;
 }
 
-/* Primary violet-to-lavender luxury CTA gradient */
-.accent-gradient {
-  background-image: linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #5b21b6 100%);
-  box-shadow: 0 8px 22px -10px rgba(124, 58, 237, 0.7);
+.btn-editorial-primary:hover:not(:disabled) {
+  background-color: #363A30;
 }
 
-.accent-gradient:hover {
-  background-image: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #6d28d9 100%);
-  box-shadow: 0 10px 26px -8px rgba(139, 92, 246, 0.75);
+.dark .btn-editorial-primary {
+  background-color: #C6A66B;
+  color: #10131A;
 }
 
-/* Soft ambient glow reserved for AI visual centerpiece & focal surfaces */
-.ai-orb-halo {
-  box-shadow:
-    0 0 0 1px rgba(196, 181, 253, 0.16),
-    0 18px 50px -16px rgba(139, 92, 246, 0.45);
+.dark .btn-editorial-primary:hover:not(:disabled) {
+  background-color: #D5B982;
 }
 
-/* Subtle ambient drift for auth backdrop lighting */
-@keyframes ambientShift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(2.5%, -2.5%, 0) scale(1.05);
-  }
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
+/* Subtle secondary button */
+.btn-editorial-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
-.auth-orb-primary {
-  animation: ambientShift 16s ease-in-out infinite;
+.btn-editorial-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
 }
 
-.auth-orb-secondary {
-  animation: ambientShift 20s ease-in-out infinite reverse;
+/* Focus ring accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Refined scrollbar for dark luxury panels */
+/* Editorial hairlines */
+.hairline-divider {
+  border-color: var(--border-subtle);
+}
+
+/* Subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -144,12 +164,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.25);
+  background: rgba(155, 128, 84, 0.28);
   border-radius: 999px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(198, 166, 107, 0.24);
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(167, 139, 250, 0.45);
+  background: rgba(155, 128, 84, 0.48);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(198, 166, 107, 0.42);
 }
 
 @media (prefers-reduced-motion: reduce) {

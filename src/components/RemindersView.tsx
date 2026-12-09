@@ -29,6 +29,7 @@ import {
   getEffectiveReminderEpochMs,
   getTodayInTimezone,
 } from '../utils/datetime';
+import { EditorialImage } from './EditorialImage';
 
 type ReminderTab = 'upcoming' | 'today' | 'overdue' | 'past' | 'all';
 
@@ -140,8 +141,8 @@ export function RemindersView({
     list.sort((a, b) => {
       const aMs = getEffectiveReminderEpochMs(a);
       const bMs = getEffectiveReminderEpochMs(b);
-      if (activeTab === 'past') return bMs - aMs; // Most recent past first
-      return aMs - bMs; // Chronological ascending for upcoming/today/overdue
+      if (activeTab === 'past') return bMs - aMs;
+      return aMs - bMs;
     });
 
     return list;
@@ -151,35 +152,60 @@ export function RemindersView({
     { id: 'upcoming', label: 'Upcoming', count: counts.upcoming },
     { id: 'today', label: 'Today', count: counts.today },
     { id: 'overdue', label: 'Overdue', count: counts.overdue },
-    { id: 'past', label: 'Past & Completed', count: counts.past },
+    { id: 'past', label: 'Past & Done', count: counts.past },
     { id: 'all', label: 'All', count: counts.all },
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Contextual Browser Notification Prompt (only asks when user clicks) */}
+    <div className="space-y-6">
+      {/* Editorial Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E4DED3] dark:border-[#303541]">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[#9B8054] dark:text-[#C6A66B] font-medium">
+            Timely Alerts
+          </p>
+          <h2 className="mt-1 font-editorial text-2xl sm:text-3xl font-medium text-[#252821] dark:text-[#F5F1E8] tracking-tight">
+            Reminders
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-[#77786F] dark:text-[#A7A9B1] tabular-nums font-body">
+            {counts.upcoming} upcoming · {counts.today} today
+            {counts.overdue > 0 ? ` · ${counts.overdue} overdue` : ''}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onOpenNewReminder()}
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold btn-editorial-primary rounded-xl whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          New Reminder
+        </button>
+      </div>
+
+      {/* Contextual Browser Notification Prompt */}
       {(!notificationsEnabled || browserPermission !== 'granted') && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="editorial-subtle rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             {browserPermission === 'denied' ? (
-              <BellOff className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 shrink-0" />
+              <BellOff className="w-4 h-4 text-rose-700 dark:text-rose-400 mt-0.5 shrink-0" />
             ) : (
-              <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+              <Bell className="w-4 h-4 text-[#9B8054] dark:text-[#C6A66B] mt-0.5 shrink-0" />
             )}
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+              <p className="text-sm font-medium text-[#252821] dark:text-[#F5F1E8]">
                 {browserPermission === 'denied'
                   ? 'Browser notifications are blocked'
                   : browserPermission === 'unsupported'
-                  ? 'Desktop browser notifications are unavailable in this browser'
+                  ? 'Desktop browser notifications are unavailable here'
                   : 'Enable desktop alerts for scheduled reminders'}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#77786F] dark:text-[#A7A9B1] mt-0.5 font-body">
                 {browserPermission === 'denied'
-                  ? 'In-app alerts still work while FocusAI is open. Open Settings for steps to re-enable browser notifications.'
+                  ? 'In-app alerts still work while FocusAI is open. Check Settings to re-enable browser permissions.'
                   : browserPermission === 'unsupported'
-                  ? 'FocusAI will deliver in-app notification banners and sound chimes while this tab is open.'
-                  : 'Permission is only requested when you opt in. Configure sounds and lead times anytime in Settings.'}
+                  ? 'FocusAI will deliver in-app notification banners and chimes while this tab is open.'
+                  : 'Permission is only requested when you opt in. Customize chimes and lead times in Settings.'}
               </p>
             </div>
           </div>
@@ -188,7 +214,7 @@ export function RemindersView({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[38px] px-4 py-2 text-xs font-medium btn-editorial-secondary rounded-xl whitespace-nowrap shrink-0"
               >
                 Notification Settings
               </button>
@@ -196,9 +222,9 @@ export function RemindersView({
               <button
                 type="button"
                 onClick={() => void onEnableNotifications()}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[38px] px-4 py-2 text-xs font-semibold btn-editorial-primary rounded-xl whitespace-nowrap shrink-0"
               >
-                Enable Browser Notifications
+                Enable Desktop Alerts
               </button>
             )}
           </div>
@@ -206,9 +232,9 @@ export function RemindersView({
       )}
 
       {/* Filter & Search Toolbar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
+      <div className="editorial-surface rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="w-full lg:w-auto max-w-full min-w-0 flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg overflow-x-auto">
+          <div className="w-full lg:w-auto max-w-full min-w-0 flex items-center gap-1 p-1 bg-[#ECE8DF]/70 dark:bg-[#171B24] border border-[#E4DED3] dark:border-[#303541] rounded-xl overflow-x-auto">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -216,10 +242,10 @@ export function RemindersView({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                  className={`min-h-[36px] sm:min-h-0 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                     active
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'bg-[#FFFEFA] dark:bg-[#1D2330] text-[#252821] dark:text-[#F5F1E8] shadow-xs border border-[#E4DED3]/80 dark:border-[#303541]'
+                      : 'text-[#77786F] dark:text-[#A7A9B1] hover:text-[#252821] dark:hover:text-[#F5F1E8]'
                   }`}
                 >
                   {tab.label} ({tab.count})
@@ -228,34 +254,12 @@ export function RemindersView({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenNewReminder()}
-            className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Reminder
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search reminders..."
-              className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
             <select
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'All' | Category)}
-              className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
+              className="w-full sm:w-auto min-w-0 min-h-[40px] px-3 py-2 text-xs bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-lg focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
             >
               <option value="All">All Categories</option>
               {CATEGORIES.map((c) => (
@@ -269,7 +273,7 @@ export function RemindersView({
               aria-label="Filter by repeat cadence"
               value={repeatFilter}
               onChange={(e) => setRepeatFilter(e.target.value as 'All' | RepeatType)}
-              className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-lg"
+              className="w-full sm:w-auto min-w-0 min-h-[40px] px-3 py-2 text-xs bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-lg focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B]"
             >
               <option value="All">All Repeats</option>
               {REPEAT_OPTIONS.map((r) => (
@@ -280,12 +284,23 @@ export function RemindersView({
             </select>
           </div>
         </div>
+
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#77786F] dark:text-[#A7A9B1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search reminders by title, note, category, or linked task..."
+            className="w-full min-h-[42px] pl-10 pr-4 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] placeholder:text-[#77786F]/70 dark:placeholder:text-[#A7A9B1]/60 border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] font-body"
+          />
+        </div>
       </div>
 
-      {/* Reminders List */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-visible">
+      {/* Hairline Reminders List */}
+      <div className="editorial-surface rounded-2xl overflow-visible">
         {filteredReminders.length > 0 ? (
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+          <div className="divide-y divide-[#E4DED3] dark:divide-[#303541]">
             {filteredReminders.map((rem) => {
               const targetMs = getEffectiveReminderEpochMs(rem);
               const isCompleted = rem.status === 'completed';
@@ -296,10 +311,10 @@ export function RemindersView({
               return (
                 <div
                   key={rem.reminderId}
-                  className="px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  className="px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-[#F5F2EC]/65 dark:hover:bg-[#171B24]/60 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2.5">
                       <button
                         type="button"
                         disabled={isCompleted}
@@ -311,11 +326,11 @@ export function RemindersView({
                         }
                         className={`min-h-[36px] min-w-[36px] -ml-2 -my-1.5 flex items-center justify-center shrink-0 transition-colors ${
                           isCompleted
-                            ? 'text-emerald-600 dark:text-emerald-400 cursor-default'
-                            : 'text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400'
+                            ? 'text-[#829080] dark:text-[#C6A66B] cursor-default'
+                            : 'text-[#77786F] dark:text-[#A7A9B1] hover:text-[#9B8054] dark:hover:text-[#C6A66B]'
                         }`}
                       >
-                        <CheckCircle2 className="w-4 h-4" />
+                        <CheckCircle2 className="w-[18px] h-[18px]" />
                       </button>
 
                       <div className="min-w-0 flex-1 pt-0.5">
@@ -323,42 +338,42 @@ export function RemindersView({
                           <button
                             type="button"
                             onClick={() => onEditReminder(rem)}
-                            className={`text-sm font-medium text-left break-words hover:text-blue-600 dark:hover:text-blue-400 transition-colors ${
+                            className={`text-sm font-medium text-left break-words hover:text-[#9B8054] dark:hover:text-[#C6A66B] transition-colors ${
                               isCompleted
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : 'text-slate-900 dark:text-slate-100'
+                                ? 'line-through text-[#77786F] dark:text-[#A7A9B1]/65'
+                                : 'text-[#252821] dark:text-[#F5F1E8]'
                             }`}
                           >
                             {rem.title}
                           </button>
 
                           {isOverdue && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400">
                               <AlertCircle className="w-3.5 h-3.5" />
                               Overdue
                             </span>
                           )}
                           {rem.status === 'snoozed' && !isOverdue && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#9B8054] dark:text-[#C6A66B]">
                               <AlarmClock className="w-3.5 h-3.5" />
                               Snoozed
                             </span>
                           )}
                           {isCompleted && (
-                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                            <span className="text-xs font-medium text-[#829080] dark:text-[#7189A8]">
                               Completed
                             </span>
                           )}
                         </div>
 
                         {rem.description && (
-                          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 break-words">
+                          <p className="mt-1 text-xs text-[#77786F] dark:text-[#A7A9B1] line-clamp-2 break-words font-body leading-relaxed">
                             {rem.description}
                           </p>
                         )}
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono-tabular text-slate-700 dark:text-slate-300">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#77786F] dark:text-[#A7A9B1]">
+                          <span className="tabular-nums text-[#252821] dark:text-[#F5F1E8]/85">
                             {formatDisplayDate(rem.date, todayStr)} · {formatDisplayTime(rem.time)}
                           </span>
                           {!isCompleted && (
@@ -367,8 +382,8 @@ export function RemindersView({
                               <span
                                 className={`tabular-nums ${
                                   isOverdue
-                                    ? 'text-red-600 dark:text-red-400 font-medium'
-                                    : 'text-slate-500 dark:text-slate-400'
+                                    ? 'text-rose-700 dark:text-rose-400 font-medium'
+                                    : 'text-[#9B8054] dark:text-[#C6A66B]'
                                 }`}
                               >
                                 {formatCountdown(targetMs, nowMs)}
@@ -382,7 +397,7 @@ export function RemindersView({
                           {rem.repeatType !== 'Never' && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300">
+                              <span className="inline-flex items-center gap-1 text-[#252821] dark:text-[#F5F1E8]">
                                 <Repeat className="w-3 h-3" />
                                 {rem.repeatType}
                               </span>
@@ -397,7 +412,7 @@ export function RemindersView({
                           {linkedTask && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 max-w-full">
+                              <span className="inline-flex items-center gap-1 text-[#829080] dark:text-[#7189A8] max-w-full">
                                 <Link2 className="w-3 h-3 shrink-0" />
                                 <span className="truncate">Task: {linkedTask.title}</span>
                               </span>
@@ -418,25 +433,25 @@ export function RemindersView({
                             onClick={() =>
                               setOpenSnoozeId(snoozeOpen ? null : rem.reminderId)
                             }
-                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0"
+                            className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[36px] sm:min-h-0 text-xs font-medium btn-editorial-secondary rounded-lg whitespace-nowrap shrink-0"
                           >
                             <AlarmClock className="w-3.5 h-3.5" />
                             Snooze
                           </button>
 
                           {snoozeOpen && (
-                            <div className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg py-1 z-30">
+                            <div className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-40 bg-[#FFFEFA] dark:bg-[#1D2330] border border-[#E4DED3] dark:border-[#303541] rounded-xl shadow-lg py-1 z-30">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setOpenSnoozeId(null);
                                   void onSnoozeReminder(rem, defaultSnoozeMinutes);
                                 }}
-                                className="w-full min-h-[36px] text-left px-3 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="w-full min-h-[34px] text-left px-3 py-1.5 text-xs font-medium text-[#9B8054] dark:text-[#C6A66B] hover:bg-[#F5F2EC] dark:hover:bg-[#171B24]"
                               >
                                 Default ({defaultSnoozeMinutes}m)
                               </button>
-                              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                              <div className="my-1 border-t border-[#E4DED3] dark:border-[#303541]" />
                               {SNOOZE_CHOICES.map((choice) => (
                                 <button
                                   key={choice.minutes}
@@ -445,7 +460,7 @@ export function RemindersView({
                                     setOpenSnoozeId(null);
                                     void onSnoozeReminder(rem, choice.minutes);
                                   }}
-                                  className="w-full min-h-[36px] text-left px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                  className="w-full min-h-[34px] text-left px-3 py-1.5 text-xs text-[#252821] dark:text-[#F5F1E8] hover:bg-[#F5F2EC] dark:hover:bg-[#171B24]"
                                 >
                                   +{choice.label}
                                 </button>
@@ -457,7 +472,7 @@ export function RemindersView({
                         <button
                           type="button"
                           onClick={() => onEditReminder(rem)}
-                          className="inline-flex items-center justify-center px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100/70 sm:bg-transparent dark:bg-slate-800/70 sm:dark:bg-transparent hover:bg-slate-200/70 sm:hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center px-3 py-1.5 min-h-[36px] sm:min-h-0 text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] hover:text-[#252821] dark:hover:text-[#F5F1E8] hover:bg-[#ECE8DF]/75 dark:hover:bg-[#171B24] rounded-lg transition-colors whitespace-nowrap shrink-0"
                         >
                           Edit
                         </button>
@@ -466,7 +481,7 @@ export function RemindersView({
                       <button
                         type="button"
                         onClick={() => onDuplicateReminder(rem)}
-                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100/70 sm:bg-transparent dark:bg-slate-800/70 sm:dark:bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[36px] sm:min-h-0 text-xs font-medium btn-editorial-secondary rounded-lg whitespace-nowrap shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         Schedule Again
@@ -477,7 +492,7 @@ export function RemindersView({
                       type="button"
                       onClick={() => void onDeleteReminder(rem.reminderId)}
                       aria-label={`Delete reminder "${rem.title}"`}
-                      className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors shrink-0"
+                      className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 flex items-center justify-center text-[#77786F] dark:text-[#A7A9B1] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -487,19 +502,22 @@ export function RemindersView({
             })}
           </div>
         ) : (
-          <div className="px-6 py-14 text-center">
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-              No reminders match this view
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <div className="px-6 py-14 flex flex-col items-center text-center">
+            <div className="w-56 aspect-[16/9] rounded-xl overflow-hidden border border-[#E4DED3] dark:border-[#303541] mb-5">
+              <EditorialImage imageKey="emptyDesk" className="w-full h-full" />
+            </div>
+            <h3 className="font-editorial text-xl font-medium text-[#252821] dark:text-[#F5F1E8]">
+              No reminders scheduled
+            </h3>
+            <p className="mt-1.5 text-xs sm:text-sm text-[#77786F] dark:text-[#A7A9B1] max-w-sm font-body">
               {searchQuery || categoryFilter !== 'All' || repeatFilter !== 'All'
                 ? 'Try clearing your search or filter selections.'
-                : 'Create a reminder to schedule browser and in-app alerts.'}
+                : 'Schedule a reminder for timely browser and in-app alerts.'}
             </p>
             <button
               type="button"
               onClick={() => onOpenNewReminder()}
-              className="mt-4 min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+              className="mt-5 min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold btn-editorial-primary rounded-xl"
             >
               <Plus className="w-3.5 h-3.5" />
               Create Reminder

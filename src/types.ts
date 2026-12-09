@@ -31,15 +31,26 @@ export type BrowserPermissionState = 'default' | 'granted' | 'denied' | 'unsuppo
 
 export type AppTheme = 'light' | 'dark';
 
+export type UserMode = 'guest' | 'registered';
+
 export type NavSection =
   | 'dashboard'
   | 'analytics'
   | 'tasks'
   | 'reminders'
   | 'calendar'
+  | 'focus'
   | 'assistant'
   | 'profile'
   | 'settings';
+
+export interface FocusSessionItem {
+  sessionId: string;
+  mode: 'focus' | 'short_break' | 'long_break';
+  durationMinutes: number;
+  taskTitle: string;
+  completedAt: string; // ISO string
+}
 
 // Synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const VALIDATION_LIMITS = {
@@ -149,6 +160,39 @@ export type AiProposedAction =
         category: Category;
         priority: TaskPriority;
         status: 'todo';
+      };
+    }
+  | {
+      type: 'update_task';
+      payload: {
+        taskId: string;
+        originalTitle: string;
+        updates: {
+          title?: string;
+          description?: string;
+          dueDate?: string;
+          dueTime?: string;
+          category?: Category;
+          priority?: TaskPriority;
+          status?: TaskStatus;
+        };
+      };
+    }
+  | {
+      type: 'complete_task';
+      payload: {
+        taskId: string;
+        title: string;
+      };
+    }
+  | {
+      type: 'delete_task_confirmation';
+      payload: {
+        taskId: string;
+        title: string;
+        dueDate: string;
+        category: Category;
+        reason: string;
       };
     }
   | {

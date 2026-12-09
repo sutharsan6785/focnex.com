@@ -17,6 +17,12 @@ interface UseReminderSchedulerParams {
   onSelectReminder: (reminder: ReminderItem) => void;
   onCompleteReminder: (reminder: ReminderItem) => Promise<void>;
   onSnoozeReminder: (reminder: ReminderItem, minutes: number) => Promise<void>;
+  onMarkReminderMissed?: (reminderId: string) => Promise<void>;
+  onRecordReminderNotified?: (
+    reminderId: string,
+    kind: 'due' | 'lead',
+    isoTimestamp: string
+  ) => Promise<void>;
 }
 
 const MISSED_GRACE_MS = 2 * 60 * 1000; // 2 minutes after scheduled time => missed
@@ -27,6 +33,8 @@ export function useReminderScheduler({
   onSelectReminder,
   onCompleteReminder,
   onSnoozeReminder,
+  onMarkReminderMissed,
+  onRecordReminderNotified,
 }: UseReminderSchedulerParams) {
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlert[]>([]);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -35,6 +43,8 @@ export function useReminderScheduler({
   const notifiedKeysRef = useRef<Set<string>>(new Set());
   const remindersRef = useRef<ReminderItem[]>(reminders);
   const settingsRef = useRef<NotificationSettings | null>(settings);
+  const markMissedRef = useRef(onMarkReminderMissed);
+  const recordNotifiedRef = useRef(onRecordReminderNotified);
 
   useEffect(() => {
     remindersRef.current = reminders;
@@ -43,6 +53,11 @@ export function useReminderScheduler({
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    markMissedRef.current = onMarkReminderMissed;
+    recordNotifiedRef.current = onRecordReminderNotified;
+  }, [onMarkReminderMissed, onRecordReminderNotified]);
 
   const dismissAlert = useCallback((alertId: string) => {
     setActiveAlerts((prev) => prev.filter((a) => a.id !== alertId));
@@ -58,7 +73,6 @@ export function useReminderScheduler({
       const now = Date.now();
       const alertId = `${reminder.reminderId}:${kind}:${reminder.date}:${reminder.time}:${reminder.snoozedUntil || 'base'}`;
 
-      // In-app alert banner (shown unless user restricted this reminder strictly to Browser-only and browser succeeded)
       let desktopFired = false;
       const cap = getNotificationCapability();
       const allowDesktop =
@@ -121,6 +135,8 @@ export function useReminderScheduler({
     if (!currentSettings || list.length === 0) return;
 
     const leadMs = (currentSettings.upcomingLeadMinutes || 15) * 60 * 1000;
+    const markMissedFn = markMissedRef.current || markReminderMissed;
+    const recordNotifiedFn = recordNotifiedRef.current || recordReminderNotified;
 
     for (const rem of list) {
       if (rem.status === 'completed') continue;
@@ -128,14 +144,13 @@ export function useReminderScheduler({
       const scheduledMs = getEffectiveReminderEpochMs(rem);
       const occurrenceKey = `${rem.reminderId}:${rem.date}:${rem.time}:${rem.snoozedUntil || 'orig'}`;
 
-      // 1. Missed reminder detection: scheduled/snoozed time passed beyond grace window
+      // 1. Missed reminder detection
       if ((rem.status === 'scheduled' || rem.status === 'snoozed') && currentNow > scheduledMs + MISSED_GRACE_MS) {
         const missedKey = `missed:${occurrenceKey}`;
         if (!notifiedKeysRef.current.has(missedKey)) {
           notifiedKeysRef.current.add(missedKey);
-          void markReminderMissed(rem.reminderId).catch(() => undefined);
+          void markMissedFn(rem.reminderId).catch(() => undefined);
 
-          // Notify once if not already notified for this occurrence
           const alreadyNotifiedForOccurrence =
             Boolean(rem.lastNotifiedAt) && Date.parse(rem.lastNotifiedAt) >= scheduledMs - 60000;
 
@@ -145,14 +160,14 @@ export function useReminderScheduler({
             !alreadyNotifiedForOccurrence
           ) {
             const iso = new Date(currentNow).toISOString();
-            void recordReminderNotified(rem.reminderId, 'due', iso).catch(() => undefined);
+            void recordNotifiedFn(rem.reminderId, 'due', iso).catch(() => undefined);
             triggerAlert({ ...rem, status: 'missed' }, 'missed');
           }
         }
         continue;
       }
 
-      // 2. Due reminder trigger (within [scheduledMs, scheduledMs + MISSED_GRACE_MS])
+      // 2. Due reminder trigger
       if (
         (rem.status === 'scheduled' || rem.status === 'snoozed') &&
         currentNow >= scheduledMs &&
@@ -166,14 +181,14 @@ export function useReminderScheduler({
           notifiedKeysRef.current.add(dueKey);
           if (rem.notificationEnabled && currentSettings.notifyOnDue) {
             const iso = new Date(currentNow).toISOString();
-            void recordReminderNotified(rem.reminderId, 'due', iso).catch(() => undefined);
+            void recordNotifiedFn(rem.reminderId, 'due', iso).catch(() => undefined);
             triggerAlert(rem, 'due');
           }
         }
         continue;
       }
 
-      // 3. Upcoming lead alert (before due time)
+      // 3. Upcoming lead alert
       if (
         rem.status === 'scheduled' &&
         rem.notificationEnabled &&
@@ -189,7 +204,7 @@ export function useReminderScheduler({
         if (!notifiedKeysRef.current.has(leadKey) && !alreadyLeadNotified) {
           notifiedKeysRef.current.add(leadKey);
           const iso = new Date(currentNow).toISOString();
-          void recordReminderNotified(rem.reminderId, 'lead', iso).catch(() => undefined);
+          void recordNotifiedFn(rem.reminderId, 'lead', iso).catch(() => undefined);
           const minsRemaining = Math.max(1, Math.round((scheduledMs - currentNow) / 60000));
           triggerAlert(rem, 'upcoming', minsRemaining);
         }

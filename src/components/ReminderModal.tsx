@@ -211,17 +211,17 @@ export function ReminderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#10131A]/60 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reminder-modal-title"
     >
-      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-xl shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <div className="w-full max-w-xl max-h-[92dvh] flex flex-col bg-[#FFFEFA] dark:bg-[#1D2330] border border-[#E4DED3] dark:border-[#303541] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#E4DED3] dark:border-[#303541] shrink-0">
           <div className="min-w-0 pr-2">
             <h2
               id="reminder-modal-title"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate"
+              className="font-editorial text-lg font-medium text-[#252821] dark:text-[#F5F1E8] truncate"
             >
               {editingReminder
                 ? isCompletedLocked
@@ -230,7 +230,7 @@ export function ReminderModal({
                 : 'New Reminder'}
             </h2>
             {isCompletedLocked && editingReminder.completedAt && (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
+              <p className="text-xs text-[#829080] dark:text-[#C6A66B] mt-0.5 tabular-nums">
                 Completed on {new Date(editingReminder.completedAt).toLocaleString()}
               </p>
             )}
@@ -239,29 +239,26 @@ export function ReminderModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+            className="min-h-[38px] min-w-[38px] -mr-1.5 flex items-center justify-center text-[#77786F] hover:text-[#252821] dark:text-[#A7A9B1] dark:hover:text-[#F5F1E8] rounded-lg hover:bg-[#ECE8DF] dark:hover:bg-[#171B24] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="overflow-y-auto flex-1">
-          {/* Active Reminder Quick Actions */}
           {editingReminder && !isCompletedLocked && (
-            <div className="px-4 sm:px-6 py-3 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleQuickComplete}
-                  className="w-full sm:w-auto min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Mark Completed
-                </button>
-              </div>
+            <div className="px-5 sm:px-6 py-3 bg-[#ECE8DF]/55 dark:bg-[#171B24]/80 border-b border-[#E4DED3] dark:border-[#303541] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleQuickComplete}
+                className="w-full sm:w-auto min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#252821] dark:text-[#F5F1E8] bg-[#829080]/20 dark:bg-[#C6A66B]/18 border border-[#829080]/40 dark:border-[#C6A66B]/40 hover:opacity-90 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#829080] dark:text-[#C6A66B]" />
+                Mark Completed
+              </button>
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 mr-1">
+                <span className="text-xs text-[#77786F] dark:text-[#A7A9B1] inline-flex items-center gap-1 mr-1">
                   <AlarmClock className="w-3.5 h-3.5" />
                   Snooze:
                 </span>
@@ -271,7 +268,7 @@ export function ReminderModal({
                     type="button"
                     disabled={submitting}
                     onClick={() => handleQuickSnooze(mins)}
-                    className="min-h-[36px] sm:min-h-0 px-2.5 py-1 text-xs font-medium font-mono-tabular text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 rounded-md transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[32px] px-2.5 py-1 text-xs font-medium tabular-nums text-[#252821] dark:text-[#F5F1E8] bg-[#FFFEFA] dark:bg-[#1D2330] border border-[#E4DED3] dark:border-[#303541] hover:border-[#9B8054] dark:hover:border-[#C6A66B] rounded-md transition-colors whitespace-nowrap shrink-0"
                   >
                     {mins >= 60 ? `${mins / 60}h` : `${mins}m`}
                   </button>
@@ -280,9 +277,9 @@ export function ReminderModal({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
             {error && (
-              <div className="p-3 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg">
+              <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl">
                 {error}
               </div>
             )}
@@ -291,11 +288,11 @@ export function ReminderModal({
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="rem-title"
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="text-xs font-medium text-[#77786F] dark:text-[#A7A9B1]"
                 >
                   Reminder Title
                 </label>
-                <span className="text-xs text-slate-400 tabular-nums">
+                <span className="text-xs text-[#77786F] dark:text-[#A7A9B1] tabular-nums">
                   {title.length}/{VALIDATION_LIMITS.titleMaxLength}
                 </span>
               </div>
@@ -307,8 +304,8 @@ export function ReminderModal({
                 maxLength={VALIDATION_LIMITS.titleMaxLength}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Submit algorithms assignment"
-                className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                placeholder="e.g., Prepare design critique notes"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
               />
             </div>
 
@@ -316,11 +313,11 @@ export function ReminderModal({
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="rem-desc"
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="text-xs font-medium text-[#77786F] dark:text-[#A7A9B1]"
                 >
                   Description
                 </label>
-                <span className="text-xs text-slate-400 tabular-nums">
+                <span className="text-xs text-[#77786F] dark:text-[#A7A9B1] tabular-nums">
                   {description.length}/{VALIDATION_LIMITS.descriptionMaxLength}
                 </span>
               </div>
@@ -332,7 +329,7 @@ export function ReminderModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Add notes, links, or preparation details..."
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60 resize-none"
+                className="w-full px-3.5 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60 resize-none font-body"
               />
             </div>
 
@@ -340,7 +337,7 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-date"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Date
                 </label>
@@ -351,14 +348,14 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm tabular-nums bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 />
               </div>
 
               <div className="min-w-0">
                 <label
                   htmlFor="rem-time"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Time
                 </label>
@@ -369,14 +366,14 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm tabular-nums bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 />
               </div>
 
               <div className="min-w-0">
                 <label
                   htmlFor="rem-tz"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Timezone
                 </label>
@@ -385,7 +382,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   {timezoneOptions.map((tz) => (
                     <option key={tz} value={tz}>
@@ -400,7 +397,7 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-category"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Category
                 </label>
@@ -409,7 +406,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={category}
                   onChange={(e) => setCategory(e.target.value as Category)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -422,9 +419,9 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-repeat"
-                  className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="flex items-center gap-1 text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
-                  <Repeat className="w-3.5 h-3.5 text-slate-400" />
+                  <Repeat className="w-3.5 h-3.5" />
                   Repeat
                 </label>
                 <select
@@ -432,7 +429,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={repeatType}
                   onChange={(e) => setRepeatType(e.target.value as RepeatType)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   {REPEAT_OPTIONS.map((r) => (
                     <option key={r} value={r}>
@@ -445,7 +442,7 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-notif-type"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Notification Type
                 </label>
@@ -454,7 +451,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={notificationType}
                   onChange={(e) => setNotificationType(e.target.value as NotificationType)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   {NOTIFICATION_TYPES.map((nt) => (
                     <option key={nt} value={nt}>
@@ -469,9 +466,9 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-task"
-                  className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="flex items-center gap-1 text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
-                  <Link2 className="w-3.5 h-3.5 text-slate-400" />
+                  <Link2 className="w-3.5 h-3.5" />
                   Related Task (Optional)
                 </label>
                 <select
@@ -479,7 +476,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={taskId}
                   onChange={(e) => setTaskId(e.target.value)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   <option value="">No linked task</option>
                   {tasks.map((t) => (
@@ -493,7 +490,7 @@ export function ReminderModal({
               <div className="min-w-0">
                 <label
                   htmlFor="rem-status"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                  className="block text-xs font-medium text-[#77786F] dark:text-[#A7A9B1] mb-1.5"
                 >
                   Reminder Status
                 </label>
@@ -502,7 +499,7 @@ export function ReminderModal({
                   disabled={isCompletedLocked}
                   value={status}
                   onChange={(e) => setStatus(e.target.value as ReminderStatus)}
-                  className="w-full min-w-0 min-h-[44px] sm:min-h-0 px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 disabled:opacity-60"
+                  className="w-full min-w-0 min-h-[42px] px-3 py-2 text-sm bg-[#F5F2EC] dark:bg-[#171B24] text-[#252821] dark:text-[#F5F1E8] border border-[#E4DED3] dark:border-[#303541] rounded-xl focus:outline-none focus:border-[#9B8054] dark:focus:border-[#C6A66B] disabled:opacity-60"
                 >
                   <option value="scheduled">Scheduled</option>
                   <option value="snoozed">Snoozed</option>
@@ -514,19 +511,19 @@ export function ReminderModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 py-3 px-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg">
+            <div className="flex items-center justify-between gap-3 py-3 px-4 bg-[#F5F2EC] dark:bg-[#171B24] border border-[#E4DED3] dark:border-[#303541] rounded-xl">
               <div className="flex items-center gap-2.5 min-w-0">
                 {notificationEnabled ? (
-                  <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <Bell className="w-4 h-4 text-[#9B8054] dark:text-[#C6A66B] shrink-0" />
                 ) : (
-                  <BellOff className="w-4 h-4 text-slate-400 shrink-0" />
+                  <BellOff className="w-4 h-4 text-[#77786F] dark:text-[#A7A9B1] shrink-0" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-medium text-[#252821] dark:text-[#F5F1E8]">
                     Trigger Alert Notification
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Deliver browser &amp; in-app reminder notification at the scheduled time.
+                  <p className="text-xs text-[#77786F] dark:text-[#A7A9B1] font-body">
+                    Deliver browser &amp; in-app notification at the scheduled time.
                   </p>
                 </div>
               </div>
@@ -536,26 +533,28 @@ export function ReminderModal({
                 aria-checked={notificationEnabled}
                 disabled={isCompletedLocked}
                 onClick={() => setNotificationEnabled((v) => !v)}
-                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 ${
-                  notificationEnabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+                  notificationEnabled
+                    ? 'bg-[#9B8054] dark:bg-[#C6A66B]'
+                    : 'bg-[#E4DED3] dark:bg-[#303541]'
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                  className={`inline-block h-5 w-5 transform rounded-full bg-[#FFFEFA] shadow transition-transform mt-0.5 ${
                     notificationEnabled ? 'translate-x-5' : 'translate-x-0.5'
                   }`}
                 />
               </button>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-4 border-t border-slate-200 dark:border-slate-800 gap-2.5">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-4 border-t border-[#E4DED3] dark:border-[#303541] gap-2.5">
               <div>
                 {editingReminder && (
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={handleQuickDelete}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Delete
@@ -567,7 +566,7 @@ export function ReminderModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 sm:bg-transparent dark:bg-slate-800 sm:dark:bg-transparent hover:bg-slate-200 sm:hover:bg-slate-100 dark:hover:bg-slate-700 sm:dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="w-full sm:w-auto min-h-[40px] px-4 py-2 text-xs font-medium btn-editorial-secondary rounded-xl whitespace-nowrap shrink-0"
                 >
                   {isCompletedLocked ? 'Close' : 'Cancel'}
                 </button>
@@ -575,19 +574,17 @@ export function ReminderModal({
                 {isCompletedLocked && editingReminder ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      onDuplicate(editingReminder);
-                    }}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    onClick={() => onDuplicate(editingReminder)}
+                    className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold btn-editorial-primary rounded-xl whitespace-nowrap shrink-0"
                   >
-                    <Copy className="w-4 h-4" />
+                    <Copy className="w-3.5 h-3.5" />
                     Schedule Again
                   </button>
                 ) : (
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[40px] px-4 py-2 text-xs font-semibold btn-editorial-primary disabled:opacity-60 rounded-xl whitespace-nowrap shrink-0"
                   >
                     {submitting
                       ? 'Saving...'

@@ -47,11 +47,11 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       const upgradeUrl = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore/databases/${FIREBASE_DATABASE_ID}/data?openUpgradeDialog=true`;
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8">
-            <div className="flex items-center gap-3 text-red-600 dark:text-red-400 mb-4">
+        <div className="min-h-screen bg-[#F5F2EC] dark:bg-[#10131A] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full editorial-surface rounded-2xl p-8">
+            <div className="flex items-center gap-3 text-rose-700 dark:text-rose-400 mb-4">
               <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h1 className="font-editorial text-xl font-medium text-[#252821] dark:text-[#F5F1E8]">
                 {this.state.isQuotaError
                   ? 'Firestore Daily Quota Exceeded'
                   : this.state.isPermissionError
@@ -59,7 +59,7 @@ export class ErrorBoundary extends React.Component<
                   : 'Something went wrong'}
               </h1>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+            <p className="text-sm text-[#77786F] dark:text-[#A7A9B1] leading-relaxed mb-4 font-body">
               {this.state.isQuotaError
                 ? 'Your Firestore free-tier daily quota has been reached. Quotas reset the next day, or you can upgrade your project plan in the Firebase Console.'
                 : this.state.message}
@@ -69,16 +69,16 @@ export class ErrorBoundary extends React.Component<
                 href={upgradeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-block text-sm font-medium text-blue-600 dark:text-blue-400 underline mb-5"
+                className="inline-block text-sm font-medium text-[#9B8054] dark:text-[#C6A66B] underline mb-5"
               >
                 Open Firestore Database Upgrade Settings
               </a>
             )}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
+            <div className="pt-4 border-t border-[#E4DED3] dark:border-[#303541] flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold btn-editorial-primary rounded-xl whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-4 h-4" />
                 Reload FocusAI
