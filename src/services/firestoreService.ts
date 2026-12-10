@@ -41,11 +41,33 @@ function clampString(value: string, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
+const VALID_PERMISSION_STATES = new Set(['default', 'granted', 'denied', 'unsupported']);
+
+export async function ensureFreshVerifiedIdToken(user: User): Promise<void> {
+  if (!user.emailVerified) return;
+  try {
+    const tokenResult = await user.getIdTokenResult();
+    if (tokenResult.claims.email_verified !== true) {
+      await user.getIdToken(true);
+    }
+  } catch {
+    // Fallback to forcing a token refresh if reading cached token result fails
+    try {
+      await user.getIdToken(true);
+    } catch {
+      // Let subsequent Firestore operation surface any auth error
+    }
+  }
+}
+
 export function createDefaultNotificationSettings(): NotificationSettings {
   const cap = getNotificationCapability();
+  const safePermission = VALID_PERMISSION_STATES.has(cap.permission)
+    ? cap.permission
+    : 'unsupported';
   return {
     enabled: false,
-    permissionStatus: cap.permission,
+    permissionStatus: safePermission,
     defaultTime: '09:00',
     soundEnabled: true,
     soundTone: 'chime',
@@ -63,6 +85,9 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
   try {
+    // Ensure the JWT sent to Firestore carries email_verified: true after email verification
+    await ensureFreshVerifiedIdToken(user);
+
     const snap = await getDoc(ref);
     if (snap.exists()) {
       return snap.data() as UserProfile;
@@ -91,7 +116,23 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       updatedAt: serverTimestamp(),
     };
 
-    await setDoc(ref, newProfile);
+    try {
+      await setDoc(ref, newProfile);
+    } catch (writeErr) {
+      const code = (writeErr as { code?: string })?.code || '';
+      const msg = writeErr instanceof Error ? writeErr.message : String(writeErr);
+      if (
+        user.emailVerified &&
+        (code === 'permission-denied' || msg.includes('Missing or insufficient permissions'))
+      ) {
+        // Force a fresh ID token once in case Firestore's stream still held a pre-verification token
+        await user.getIdToken(true);
+        await setDoc(ref, newProfile);
+      } else {
+        throw writeErr;
+      }
+    }
+
     return {
       userId: newProfile.userId,
       displayName: newProfile.displayName,

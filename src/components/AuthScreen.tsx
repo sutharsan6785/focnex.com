@@ -652,6 +652,7 @@ export function EmailVerificationGate({ user, onVerified }: EmailVerificationGat
     try {
       await reload(user);
       if (auth.currentUser?.emailVerified) {
+        await auth.currentUser.getIdToken(true);
         await onVerified();
       } else {
         setError('Your email is not verified yet. Open the link in your inbox, then try again.');

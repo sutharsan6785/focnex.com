@@ -44,6 +44,7 @@ import {
   createTask,
   deleteReminder,
   deleteTaskAndUnlinkReminders,
+  ensureFreshVerifiedIdToken,
   ensureUserProfile,
   markReminderMissed,
   recordReminderNotified,
@@ -305,6 +306,7 @@ function FocusAIApp() {
       if (nextUser && nextUser.emailVerified) {
         setDataLoading(true);
         try {
+          await ensureFreshVerifiedIdToken(nextUser);
           if (upgradingFromGuestRef.current || guestActiveRef.current) {
             await runGuestMigrationIfNeeded(nextUser);
           } else {
@@ -1019,13 +1021,21 @@ function FocusAIApp() {
       <EmailVerificationGate
         user={user}
         onVerified={async () => {
+          const verifiedUser = auth.currentUser || user;
           setDataLoading(true);
-          if (upgradingFromGuestRef.current || guestActiveRef.current) {
-            await runGuestMigrationIfNeeded(user);
-          } else {
-            await ensureUserProfile(user);
+          try {
+            await ensureFreshVerifiedIdToken(verifiedUser);
+            if (upgradingFromGuestRef.current || guestActiveRef.current) {
+              await runGuestMigrationIfNeeded(verifiedUser);
+            } else {
+              await ensureUserProfile(verifiedUser);
+            }
+            setUser(verifiedUser);
+            setVerifiedTick((t) => t + 1);
+          } catch (err) {
+            setDataLoading(false);
+            throw err;
           }
-          setVerifiedTick((t) => t + 1);
         }}
       />
     );
